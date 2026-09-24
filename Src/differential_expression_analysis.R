@@ -33,13 +33,13 @@ getORA <- function(dge_DEG, tmp_dir, mart, fits){
     id_dge <- dge_DEG %>% dplyr::select(GENEID)
     
     # perform the ORA
-    EnrichmentTerm_Analysis(common = id_dge$GENEID, outputDir = tmp_dir, mart = mart)
+    EnrichmentTerm_Analysis(common = id_dge$GENEID, outputDir = tmp_dir, mart = mart, isMouse = F)
     
     # find the universe
     universe <- as.data.frame(topTags(fits[[name]], n = nrow(fits[[name]])))  %>% select(GENEID)
     
     # perform the ORA with Universe
-    EnrichmentTerm_Analysis(common = id_dge$GENEID, outputDir = file.path(tmp_dir, "With_Universe"), mart = mart, universe = universe$GENEID)
+    EnrichmentTerm_Analysis(common = id_dge$GENEID, outputDir = file.path(tmp_dir, "With_Universe"), mart = mart, universe = universe$GENEID, isMouse = F)
     
     
   } else{
@@ -50,13 +50,13 @@ getORA <- function(dge_DEG, tmp_dir, mart, fits){
 
 
 # create the GSEA analysis function 
-getGSEA <- function(dge_samples_name, mouse_genes, tmp_dir, name, list_dbs){
+getGSEA <- function(dge_samples_name, human_prot, tmp_dir, name, list_dbs){
   
   if(!is.null(dge_samples_name)){
     if(nrow(dge_samples_name) > 0){
       
       # add entrezID information to genes
-      genes_table <- merge(x = dge_samples_name$genes, y = mouse_genes[, 1:2], by.x = "GENEID", by.y = "ensembl_gene_id",sort = F)
+      genes_table <- merge(x = dge_samples_name$genes, y = human_prot[, 1:2], by.x = "GENEID", by.y = "ensembl_gene_id",sort = F)
       
       # change the colnames
       #colnames(genes_table)[4] = "ENTREZID"
@@ -72,10 +72,10 @@ getGSEA <- function(dge_samples_name, mouse_genes, tmp_dir, name, list_dbs){
       dge_samples_name_sel$genes <- merge(x = dge_samples_name_sel$genes, y = genes_table[, c(1,4)], by = "GENEID" ,sort = F)
       
       # perform the GO analysis
-      GSEA_GO(fit = dge_samples_name_sel, path = tmp_dir, filename = paste0(name, "GSEA_GO.xlsx"))
+      GSEA_GO(fit = dge_samples_name_sel, path = tmp_dir, filename = paste0(name, "GSEA_GO.xlsx"), OrgDb = org.Hs.eg.db)
       
       # perform the KEGG analysis
-      GSEA_KEGG(fit = dge_samples_name_sel, path = tmp_dir, filename = paste0(name, "GSEA_KEGG.xlsx"))
+      GSEA_KEGG(fit = dge_samples_name_sel, path = tmp_dir, filename = paste0(name, "GSEA_KEGG.xlsx"), OrgDb = org.Hs.eg.db, organism = "hsa")
       
       # perform the Msig analysis
       GSEA_hallmark(fit = dge_samples_name_sel, path = tmp_dir, 
@@ -555,3 +555,107 @@ dev.off()
 # save the fits
 # Save for shiny-app
 saveRDS(fits, file=file.path(out_dir_rds, "edgeR_fits_results_DEA_2.rds"))
+
+
+# perform the pathway analysis -------------------------------------------------
+
+# load the fits
+fits <- readRDS(file = file.path(out_dir_rds,"edgeR_fits_results_DEA_2.rds"))
+
+
+## perform the GSEA -------------------------------------------------
+
+# perform the GSEA analysis
+outDir_GSEA <- create_dir(file.path(out_dir, "GSEA2"))
+
+# create the list of dbs
+list_dbs <- paste0("Hs.", c("H", paste0("c", 2:7)))
+
+# save the DEG in excel files
+for(name in names(fits)){
+  
+  # print the message
+  print(paste0(date(), ": start GSEA for ", name))
+  
+  # create the tmp directory
+  tmp_dir <- create_dir(file.path(outDir_GSEA, name))
+  
+  # select the dge_samples_list
+  dge_samples_name <- fits[[name]]
+  
+  # do the GSEA analysis
+  getGSEA(dge_samples_name = dge_samples_name, human_prot = human_prot,
+          tmp_dir = tmp_dir, name = name, list_dbs = list_dbs)
+  
+  #GSEA_hallmark(fit = dge_samples_name, list_dbs = list_dbs, filename = , path = tmp_dir)
+  
+  # remove genes with unknown associated proteins (names starting with Gm) 
+  kept_genes <- human_prot$ensembl_gene_id[grep(pattern = "^Gm", human_prot$external_gene_name, invert = T)]
+  dge_samples_name = dge_samples_name[rownames(dge_samples_name) %in% kept_genes, ]
+  
+  # update the tmp_dir
+  tmp_dir = paste0(tmp_dir, "_wo_Gm_genes")
+  
+  # do the GSEA analysis
+  getGSEA(dge_samples_name = dge_samples_name, human_prot = human_prot,
+          tmp_dir = tmp_dir, name = name, list_dbs = list_dbs)
+  
+  print(paste0(date(), ": end GSEA for ", name))
+}
+
+
+## perform the ORA -------------------------------------------------
+
+# create the ORA pathways
+outDir_ORA <- create_dir(file.path(out_dir, "ORA"))
+
+# save the DEG in excel files
+for(name in names(fits)){
+  
+  # print the message
+  print(paste0(date(), ": start ORA for ", name))
+  
+  # create the tmp directory
+  tmp_dir <- create_dir(file.path(outDir_ORA, name))
+  
+  
+  # select the DEG ensembl ID
+  dge_DEG <- as.data.frame(topTags(fits[[name]], n = nrow(fits[[name]]), p.value = 0.05))
+  
+  # perform the ORA
+  getORA(dge_DEG = dge_DEG, tmp_dir = tmp_dir, mart = mart, fits = fits)
+  
+  # perform for the Down genes
+  down_dge_DEG <- dge_DEG[dge_DEG$logFC < 0, ]  
+  getORA(dge_DEG = down_dge_DEG, tmp_dir = create_dir(file.path(tmp_dir, "Down")), mart = mart, fits = fits)
+  
+  # perform for the Up genes
+  up_dge_DEG <- dge_DEG[dge_DEG$logFC > 0, ]  
+  getORA(dge_DEG = up_dge_DEG, tmp_dir = create_dir(file.path(tmp_dir, "Up")), mart = mart, fits = fits)
+  
+  
+  # remove genes with unknown associated proteins (names starting with Gm)
+  kept_genes <- human_prot$ensembl_gene_id[grep(pattern = "^Gm", human_prot$external_gene_name, invert = T)]
+  dge_DEG = dge_DEG[dge_DEG$GENEID %in% kept_genes, ]
+  
+  
+  # update the tmp_dir
+  tmp_dir = paste0(tmp_dir, "_wo_Gm_genes")
+  
+  # perform the ORA
+  getORA(dge_DEG = dge_DEG, tmp_dir = tmp_dir, mart = mart, fits = fits)
+  
+  # perform for the Down genes
+  down_dge_DEG <- dge_DEG[dge_DEG$logFC < 0, ]  
+  getORA(dge_DEG = down_dge_DEG, tmp_dir = create_dir(file.path(tmp_dir, "Down")), mart = mart, fits = fits)
+  
+  # perform for the Up genes
+  up_dge_DEG <- dge_DEG[dge_DEG$logFC > 0, ]  
+  getORA(dge_DEG = up_dge_DEG, tmp_dir = create_dir(file.path(tmp_dir, "Up")), mart = mart, fits = fits)
+  
+  # print the message
+  print(paste0(date(), ": end ORA for ", name))
+  
+}   
+
+

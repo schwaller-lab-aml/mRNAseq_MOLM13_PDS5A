@@ -45,6 +45,33 @@ if(length(grep(pattern = "Mm.c2", ls())) == 0){
 }
 
 
+if(length(grep(pattern = "Hs.c2", ls())) == 0){
+  # save the different collection from Msig database 
+  dbs = c("H", "c2", "c3", "c4", "c5", "c6", "c7")
+  
+  # start the loop
+  for(db in dbs){
+    
+    # create the filename
+    filename = paste0("human_", db, "_v5p2.rdata")
+    
+    # create the file
+    #file = file.path(getwd(), filename)
+    
+    # download the file
+    if(!file.exists(filename)){
+      print(paste0("download of ",  filename, " in progress..."))
+      download.file(paste0("http://bioinf.wehi.edu.au/software/MSigDB/", filename), filename)
+      print(paste0(filename, " downloaded."))
+    }
+    load(filename)
+    print(paste0(filename, " loaded."))
+    
+    
+  }
+}
+
+
 
 ## getContentFiles ---------------------------------------------------------
 
