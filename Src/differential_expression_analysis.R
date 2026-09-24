@@ -425,3 +425,59 @@ table(dge2$genes$GENEID %in% c(human_prot$ensembl_gene_id[human_prot$external_ge
 
 # perform the normalization
 dge2 <- normLibSizes(dge2)
+
+
+# perform the data exploration -----------------------------------------
+
+# calculate the logCpm
+log2cpm <- cpm(dge2, log = T, prior.count = 8)
+png(file.path(out_dir_plot, "densities.png"))
+plotDensities(log2cpm, legend = "topright")
+abline(v=2)
+dev.off()
+
+# perform the PCA
+savePCA(dge2, plotDir = out_dir_plot)
+savePCA(dge2, plotDir = out_dir_plot, theme_bw = T, extensionName = "_paper")
+
+# perform the PCA based on density cutoff
+savePCA(dge2[rowSums(log2cpm > 1) >= 2,], plotDir = out_dir_plot, extensionName = "_log2cpm")
+
+
+# Perform the differential expression analysis ----------------------------
+
+# create the model matrix
+moma <- model.matrix(~ 0 + SampleGroup, data=dge2$samples) # ~ 0 + SampleGroup
+colnames(moma) <- sub("SampleGroup", "", colnames(moma))
+
+## filtering of lowly expressed genes                                                                                       
+## based on the figures plotDensity above                                                                                               
+#dge2 <- dge2[rowSums(log2cpm > 1) >= 2,]                                                                                     
+dge2$samples$lib.size <- colSums(dge2$counts)                                                                                 
+dge2 <- calcNormFactors(dge2)                                                                                                
+dge2 <- estimateDisp(dge2, design=moma)   
+saveRDS(dge2, file= file.path(out_dir_rds,"EnsemblGenes.DGEList.filtered.rds"))  
+
+# estimating the dispersion
+dge2$common.dispersion
+png(file.path(out_dir_plot, "plotBCV_dispersion.png"))
+plotBCV(dge2)
+dev.off()
+
+
+# prepare the contrasts
+contrasts.matrix <- makeContrasts(
+  
+  # Treatment1 comparison
+  Treatment1vsControl = Treatment1 - Control,
+  
+  # Treatment1 comparison
+  Treatment2vsControl = Treatment2 - Control,
+  
+  # save the levels
+  levels = moma
+)
+
+# save the contrast 
+saveRDS(contrasts.matrix, file = "Output/DEA/Rds/contrasts.matrix.rds")
+
