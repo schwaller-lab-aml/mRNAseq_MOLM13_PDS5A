@@ -6,3 +6,376 @@
 # important, use the second version of the DEA
 
 
+# prepare the working environment -----------------------------------------
+
+## load the libraries -----------------------------------------
+library(edgeR)
+library(xlsx)
+library(readxl)
+library(writexl)
+library(tidyverse)
+library(pheatmap)
+library(RColorBrewer)
+library(ggVennDiagram)
+library(ggrepel)
+library(openxlsx)
+library(pathview)
+library(MetaboSignal)
+
+
+## load the functions -----------------------------------------
+source("Src/DE_functions.R")
+
+# create the ORA analysis function 
+getORA <- function(dge_DEG, tmp_dir, mart, fits){
+  
+  if(nrow(dge_DEG) > 0){
+    id_dge <- dge_DEG %>% dplyr::select(GENEID)
+    
+    # perform the ORA
+    EnrichmentTerm_Analysis(common = id_dge$GENEID, outputDir = tmp_dir, mart = mart)
+    
+    # find the universe
+    universe <- as.data.frame(topTags(fits[[name]], n = nrow(fits[[name]])))  %>% select(GENEID)
+    
+    # perform the ORA with Universe
+    EnrichmentTerm_Analysis(common = id_dge$GENEID, outputDir = file.path(tmp_dir, "With_Universe"), mart = mart, universe = universe$GENEID)
+    
+    
+  } else{
+    print(paste0(date(), "no significant genes for ", name))
+  }
+  
+}
+
+
+# create the GSEA analysis function 
+getGSEA <- function(dge_samples_name, mouse_genes, tmp_dir, name, list_dbs){
+  
+  if(!is.null(dge_samples_name)){
+    if(nrow(dge_samples_name) > 0){
+      
+      # add entrezID information to genes
+      genes_table <- merge(x = dge_samples_name$genes, y = mouse_genes[, 1:2], by.x = "GENEID", by.y = "ensembl_gene_id",sort = F)
+      
+      # change the colnames
+      #colnames(genes_table)[4] = "ENTREZID"
+      
+      # remove the duplicates
+      genes_table = genes_table[!duplicated(genes_table$GENEID), ]
+      genes_table = genes_table[!duplicated(genes_table$ENTREZID), ]
+      
+      # select fits with known genes
+      dge_samples_name_sel = dge_samples_name[rownames(dge_samples_name) %in% genes_table$GENEID, ]
+      
+      # replace genes information
+      dge_samples_name_sel$genes <- merge(x = dge_samples_name_sel$genes, y = genes_table[, c(1,4)], by = "GENEID" ,sort = F)
+      
+      # perform the GO analysis
+      GSEA_GO(fit = dge_samples_name_sel, path = tmp_dir, filename = paste0(name, "GSEA_GO.xlsx"))
+      
+      # perform the KEGG analysis
+      GSEA_KEGG(fit = dge_samples_name_sel, path = tmp_dir, filename = paste0(name, "GSEA_KEGG.xlsx"))
+      
+      # perform the Msig analysis
+      GSEA_hallmark(fit = dge_samples_name_sel, path = tmp_dir, 
+                    filename =  paste0(name, "GSEA_Msig.xlsx"), list_dbs = list_dbs)
+      
+      
+    }
+  } 
+  
+  
+}
+
+
+# create the GSEAresult object from fgsea result 
+# adapted from DOSE:::GSEA_fgsea function
+getGSEAResult <- function(fgseaRes){
+  
+  # convert to the gseaResult object
+  p.adj <- fgseaRes$padj
+  qvalues <- DOSE:::calculate_qvalue(fgseaRes$pval)
+  # Description <- TERM2NAME(fgseaRes$pathway, USER_DATA)
+  Description <- fgseaRes$pathway
+  params <- list(pvalueCutoff = 0.05,  exponent = 1, 
+                 minGSSize = 1, maxGSSize = length(geneList_GSEA)-1)
+  res <- data.frame(ID = Description, Description = Description, 
+                    setSize = fgseaRes$size, enrichmentScore = fgseaRes$ES, 
+                    NES = fgseaRes$NES, pvalue = fgseaRes$pval, p.adjust = p.adj, 
+                    qvalue = qvalues, stringsAsFactors = FALSE)
+  res <- res[!is.na(res$pvalue), ]
+  #res <- res[res$pvalue <= pvalueCutoff, ]
+  #res <- res[res$p.adjust <= pvalueCutoff, ]
+  idx <- order(res$p.adjust, -abs(res$NES), decreasing = FALSE)
+  res <- res[idx, ]
+  if (nrow(res) == 0) {
+    message("no term enriched found!")
+    return(new("gseaResult", result = res, geneSets = custom_pathways, 
+               geneList = geneList_GSEA, params = params, readable = FALSE))
+  } else{
+    row.names(res) <- res$ID
+    observed_info <- lapply(custom_pathways[res$Description], function(gs) DOSE:::gseaScores(geneSet = gs, 
+                                                                                             geneList = geneList_GSEA, exponent = 1))
+    ledge <- DOSE:::leading_edge(observed_info)
+    res$rank <- ledge$rank
+    res$leading_edge <- ledge$leading_edge
+    res$core_enrichment <- sapply(ledge$core_enrichment, paste0, 
+                                  collapse = "/")
+    gseaResult_custom <- new("gseaResult", result = res, geneSets = custom_pathways, geneList = geneList_GSEA, 
+                             params = params, readable = FALSE)
+    
+    # return the object
+    return(gseaResult_custom)
+  }
+  
+  
+  
+}
+
+
+# perform the GSEA analyses for the custom pathways
+getGSEA_custom <- function(custom_pathways, geneList_GSEA, Dir_custom, name){
+  
+  # perform the GSEA analysis
+  fgseaRes <- fgsea(pathways = custom_pathways, stats = geneList_GSEA,  nPermSimple = 5000)
+  
+  # get the corresponding gseaResult object
+  gseaResult_custom <- getGSEAResult(fgseaRes = fgseaRes)
+  
+  # create the custom GSEA output dir
+  plotDir_GSEA <- create_dir(path = file.path(Dir_custom, name))
+  
+  # plot the enrichment
+  for(enrich in names(custom_pathways)){
+    
+    # message for the pathway analysis
+    print(paste0(date(), ": Analysis of ", enrich, " in progress..."))
+    
+    # define the filename
+    filename <- gsub(pattern = " ", replacement = "_", enrich)
+    filename = paste0("GSEA_", filename, "_", name)
+    
+    # save the enrichment in the pdf
+    saveFigures(fileName = filename, ggplot = plotEnrichment(custom_pathways[[enrich]], geneList_GSEA) + 
+                  labs(title = enrich), dirPlot = plotDir_GSEA, A4 = T)
+    
+    # create the gseaplot2 figure
+    gsea_plot2 <- gseaplot2(gseaResult_custom, geneSetID = enrich, title = enrich)
+    
+    # save the figure in files
+    saveFigures(fileName = paste0("gseaplot2_", filename), ggplot = gsea_plot2, 
+                dirPlot = plotDir_GSEA, A4 = T)
+    
+    print(paste0(date(), ": Analysis of ", enrich, " done."))
+    
+    
+  }
+  
+  # save the fGSEA results in excel file
+  write_xlsx(fgseaRes, path = file.path(plotDir_GSEA, paste0("GSEA_custom_result_", name, ".xlsx")))
+  
+  # return the fGSEA result 
+  return(fgseaRes)
+}
+
+# create GSEAplot2 for the Federica's paper
+saveGseaPlot2_paper <- function(gseaResult_custom, geneSetID, Dir_custom){
+  
+  # update the theme
+  updated_theme <- theme(plot.title = element_text(hjust = 0.2, size = 30),
+                         axis.title = element_text(size = 22),
+                         axis.text = element_text(size = 20))
+  
+  # create the plot
+  plot <- gseaplot2(x = gseaResult_custom, geneSetID = geneSetID, title = geneSetID)
+  
+  # update the plot
+  plot[[1]] = plot[[1]] + updated_theme
+  plot[[3]] = plot[[3]] + updated_theme
+  
+  # save the plot in the files
+  saveFigures(fileName = paste0("gseaplot2_GSEA_", gsub(pattern = " ", replacement = "_", geneSetID), "_paper_fig"),
+              ggplot = plot, dirPlot = Dir_custom, A4 = T)
+  
+}
+
+
+######   function to draw the volcanoplot for the paper
+#   dgeobject, DGELRT or dataframe object, contains the Differential expression analysis done by EdgeR
+#   FC, numeric value, indicate a threshold for the FC (NULL by default, and not implemented yet)
+#   FDR, numeric value, threshold to change the color according to the FDR (0.05 by default)
+#   genes, vector of character, genes names (SYMBOL) to display on the volcanoplot (NULL by default, see addGenes parameters)
+#   addGenes, boolean value, indicate if genes must be added (TRUE by default, add significant genes by default)
+#   setAxis, boolean value, indicate if we want to set the FC axis to be symetrical (FALSE by defaults)
+#   nbGenes, numeric value, indicate the number of significant genes to display (NULL by default)
+#   yaxis, numeric values, vector object, must indicate the limit for the y-axis with 2 values (minimal and maximal), NULL by default
+#####
+getVolcanoplot_paper <-  function(dgeobject, FC = 0, FDR= 0.05, genes = NULL,  addGenes = T, setAxis = F, nbGenes = NULL, yaxis = NULL, title = NULL){
+  
+  #### check the parameters
+  
+  # check dgeobject
+  if(class(dgeobject) == "DGELRT"){
+    dge_DEG <- as.data.frame(topTags(dgeobject, n = nrow(dgeobject)))
+  } else if(is.data.frame(dgeobject)){
+    dge_DEG <- dgeobject
+  } else stop("dgeobject is not a dataframe or a DGELRT object (see EdgeR package documentation for more details")
+  
+  # check FDR
+  if(!is.numeric(FDR)) stop("FDR must be numeric")
+  
+  # check genes
+  if(!is.logical(addGenes)) stop("addGenes must be boolean")
+  if(addGenes & (!is.null(genes))){
+    if(is.character(genes)){
+      if(!is.vector(genes)) stop("genes must be a vector")
+    } else stop("genes must contain character")
+  }
+  
+  # check setAxis
+  if(!is.logical(setAxis)) stop("setAxis must be boolean")
+  
+  # check the nbGenes
+  if(addGenes & (!is.null(nbGenes))){
+    if(!is.numeric(nbGenes)) stop("nbGenes must be numeric")
+  }
+  
+  
+  # add the colors
+  dge_DEG$color <- "gray60"
+  dge_DEG$color[(dge_DEG$FDR <= FDR) & (dge_DEG$logFC <= -FC)] <- "darkblue"
+  dge_DEG$color[(dge_DEG$FDR <= FDR) & (dge_DEG$logFC >= FC)] <- "red"
+  
+  
+  # count the DEG
+  list_count_DEG <- list("Up" = nrow(filter(dge_DEG, color == "red")),
+                         "Down" = nrow(filter(dge_DEG, color == "darkblue")))
+  
+  
+  # select genes to display
+  if(addGenes){
+    
+    # select the genes
+    if(is.null(genes)){
+      all_genes <- dge_DEG$SYMBOL[dge_DEG$FDR <= FDR]  
+    }
+    
+    # select genes according to the count
+    if(!is.null(nbGenes)){
+      
+      # select the dataframe according to the FDR
+      tmp_data <- dge_DEG[dge_DEG$FDR <= FDR,]  
+      
+      # select the ordered genes
+      tmp_genes <- tmp_data$SYMBOL[order(tmp_data$FDR)]
+      
+      # remove genes already selected
+      if(!is.null(genes)) tmp_genes <- tmp_genes[!(tmp_genes %in% genes)]
+      
+      # select the genes according to the nbGenes
+      if(nbGenes < length(tmp_genes)){
+        tmp_genes <- head(tmp_genes, n= nbGenes)
+      }
+      
+      # concatenate the genes
+      if(!is.null(genes)){
+        genes <- c(genes, tmp_genes)
+      } else genes <- tmp_genes
+    } else if(is.null(genes)) genes <- all_genes
+  }
+  
+  # get limits to axis
+  val_yaxis <- max(-log10(dge_DEG$FDR))
+  
+  volcano <- ggplot(dge_DEG, aes(x=logFC, y=-log10(FDR), color=color)) + 
+    theme_bw() + geom_point(alpha=0.3, color=dge_DEG$color, size = 3) +
+    geom_hline(yintercept = -log10(FDR)) + 
+    #geom_text(x = min(dge_DEG$logFC), y = val_yaxis, label= paste0("# down = ", list_count_DEG$Down), color = "darkblue", hjust = 0, size = 8, family = "sans") +
+    #geom_text(x = max(dge_DEG$logFC), y = val_yaxis, label= paste0("# up = ", list_count_DEG$Up), color = "red", hjust = 1, size = 8, family = "sans") +
+    annotate(geom = "text", x = min(dge_DEG$logFC), y = val_yaxis, label= paste0("# down = ", list_count_DEG$Down), color = "darkblue", hjust = 0, size = 8, family = "sans") +
+    annotate(geom = "text", x = max(dge_DEG$logFC), y = val_yaxis, label= paste0("# up = ", list_count_DEG$Up), color = "red", hjust = 1, size = 8, family = "sans") +
+    theme(plot.title = element_text(hjust = 0.5, size = 30),
+          axis.title = element_text(size = 22, colour = "black"),
+          axis.text = element_text(size = 20, colour = "black"),
+          panel.grid.minor = element_blank(),
+          panel.grid.major = element_blank(),
+          panel.border = element_rect(colour = "black", linewidth = 1)) +
+    xlab("log2 (FC)") + ylab("-log10 (FDR)")
+  
+  # add genes  
+  if(addGenes){
+    volcano <- volcano +
+      geom_text_repel(data=subset(dge_DEG[dge_DEG$SYMBOL %in% genes,]), 
+                      color="black", aes(label=SYMBOL), size =89) #, min.segment.length = Inf)
+  } 
+  
+  
+  # set the x-axis
+  if(setAxis){
+    
+    # get the max values
+    max_x <- ceiling(max(na.omit(abs(dge_DEG$logFC))))
+    volcano <- volcano + xlim(-max_x, max_x)
+  }
+  #volcano <- volcano + ggtitle(title)
+  
+  # set the y-axis
+  if(!is.null(yaxis)){
+    volcano <- volcano + ylim(yaxis)
+  }
+  
+  # add the title
+  if(!is.null(title)){
+    volcano <- volcano + ggtitle(title)
+  }
+  
+  # add lines according to the FC
+  if(FC != 0){
+    volcano <- volcano + geom_vline(xintercept = FC)
+    volcano <- volcano + geom_vline(xintercept = -FC)
+    
+  } else {
+    volcano <- volcano + geom_vline(xintercept = 0) 
+    
+  }
+  
+  
+  # return the plot
+  return(volcano)
+}
+
+
+
+
+## create the object -----------------------------------------
+
+# create the output directory
+out_dir <- create_dir("Output/DEA")
+
+# create the output directory for the plot
+out_dir_plot <- create_dir("Output/DEA/Plot")
+
+# create the output directory for the RDS file
+out_dir_rds <- create_dir("Output/DEA/Rds")
+
+# load the dgeList object
+dge <- readRDS(file = "../Snakemake/Any/ensdb112_dgel.rds")
+
+# get mouse gene information
+human_genes <- getHumanGene() # issue
+
+# Palette with 20 colors (+black and white) that do not conflict so much, adapted from https://sashat.me/2017/01/11/list-of-20-simple-distinct-colors/
+myPalette2 <-  c('#e6194b', '#4363d8', '#3cb44b', '#984EA3', '#f58231', '#ffe119', '#F781BF', '#808080', '#98BFDB', '#bcf60c', '#008080', '#e6beff', '#E5C494', '#000075', '#CD00CD', '#aaffc3', '#808000', '#9a6324', '#fffac8', '#800000', '#000000', '#ffffff')
+
+# initialize the mart object
+mart <- biomaRt::useMart(biomart = "ENSEMBL_MART_ENSEMBL",
+                         dataset = "mmusculus_gene_ensembl")
+
+# select the gene names
+master_list_Crispr <- c("Baz1a", "Cd300lb", "Cd37", "Cd63", "Chd9", "Cnbp", "Dgkg",
+                        "Dsp", "Epha7", "Erlin1", "Esco2", "Fgr", "Gas7", "Gfi1",
+                        "Hipk3", "Hoxa9", "Hpgd", "Igf2bp3", "Inppl1", 
+                        "Meis1", "Nipbl", "Nrg4", "Nxt2", "Olfm4", "Pbx3", "Pde3b",
+                        "Pds5a", "Pecam1", "Rev1", "Rnf220", "Sgk3", "Sh3kbp1", 
+                        "Slc38a1", "Tln1", "Tm7sf3", "Tsc22d2", "Vcam1")
