@@ -362,8 +362,8 @@ out_dir_rds <- create_dir("Output/DEA/Rds")
 # load the dgeList object
 dge <- readRDS(file = "../Snakemake/Any/ensdb112_dgel.rds")
 
-# get mouse gene information
-human_genes <- getHumanGene() # issue
+# get human gene information
+human_prot <- readRDS(file = "Rds/human_prot.rds") # issue
 
 # Palette with 20 colors (+black and white) that do not conflict so much, adapted from https://sashat.me/2017/01/11/list-of-20-simple-distinct-colors/
 myPalette2 <-  c('#e6194b', '#4363d8', '#3cb44b', '#984EA3', '#f58231', '#ffe119', '#F781BF', '#808080', '#98BFDB', '#bcf60c', '#008080', '#e6beff', '#E5C494', '#000075', '#CD00CD', '#aaffc3', '#808000', '#9a6324', '#fffac8', '#800000', '#000000', '#ffffff')
@@ -379,3 +379,49 @@ master_list_Crispr <- c("Baz1a", "Cd300lb", "Cd37", "Cd63", "Chd9", "Cnbp", "Dgk
                         "Meis1", "Nipbl", "Nrg4", "Nxt2", "Olfm4", "Pbx3", "Pde3b",
                         "Pds5a", "Pecam1", "Rev1", "Rnf220", "Sgk3", "Sh3kbp1", 
                         "Slc38a1", "Tln1", "Tm7sf3", "Tsc22d2", "Vcam1")
+
+
+# prepare the DGEList object -----------------------------------------
+
+# display the density plots
+dt_density <- stack(as.data.frame(dge$counts))
+density_plot <- ggplot(dt_density, aes(x = log(values), colour = ind)) + 
+  geom_density() + theme_bw()
+saveFigures(fileName = "density_beforeFiltering", ggplot = density_plot, 
+            dirPlot = out_dir_plot, A4 = T)
+
+# create a new dge list to have the group for the comparisons
+dge2 <- DGEList(counts = dge$counts, samples = dge$samples, genes = dge$genes, group = dge$samples$SampleGroup)
+dge2$samples = dge2$samples[, !grepl(pattern = ".1", colnames(dge2$samples), fixed = T)]
+
+# filter the genes based on the 10 reads
+keep <- rowSums(dge2$counts) > 10
+
+# display the density plots
+dt_density <- stack(as.data.frame(dge$counts)[keep,])
+density_plot <- ggplot(dt_density, aes(x = log(values), colour = ind)) + 
+  geom_density() + theme_bw()
+saveFigures(fileName = "density_Filtering_10reads", ggplot = density_plot, 
+            dirPlot = out_dir_plot, A4 = T)
+
+# filter the genes
+keep_filter <- filterByExpr(dge2)
+
+# display the density plots
+dt_density <- stack(as.data.frame(dge$counts)[keep_filter,])
+density_plot <- ggplot(dt_density, aes(x = log(values), colour = ind)) + 
+  geom_density() + theme_bw()
+saveFigures(fileName = "density_Filtering_EdgeRfunction", ggplot = density_plot, 
+            dirPlot = out_dir_plot, A4 = T)
+
+
+# filter the genes based on the filtering function
+dge2 <- dge2[keep_filter, ]
+
+# check the genes in the dge2 object
+table(dge2$genes$GENEID %in% c(human_prot$ensembl_gene_id[human_prot$external_gene_name %in% c("HOXA9", "MEIS1", "PDS5A", "PBX3")], "MOLM13_KMT2A_MLLT3_1", "MOLM13_KMT2A_MLLT3_2"))
+# FALSE  TRUE 
+# 15514     6
+
+# perform the normalization
+dge2 <- normLibSizes(dge2)

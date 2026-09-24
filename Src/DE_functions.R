@@ -1005,8 +1005,7 @@ getHumanGene <- function(withProtein = F){
   
   # load the ensembl gene information
   mart <- useMart(biomart = "ensembl", dataset = "hsapiens_gene_ensembl")
-  ensembl <- useEnsembl(biomart = "genes", dataset = "hsapiens_gene_ensembl")
-  
+
   # list all genes
   if(withProtein){
     genes_mm <- getBM(attributes = c("ensembl_gene_id", 
