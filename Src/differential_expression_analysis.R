@@ -481,3 +481,77 @@ contrasts.matrix <- makeContrasts(
 # save the contrast 
 saveRDS(contrasts.matrix, file = "Output/DEA/Rds/contrasts.matrix.rds")
 
+
+## based on glm test ----------------------------
+
+# calculate the fit
+fit <- glmQLFit(dge2, design = moma)
+
+# save the fit 
+saveRDS(fit, file = "Output/DEA/Rds/fit_glmQLFit_v2.rds")
+
+# create the pdf 
+pdf(file.path(out_dir_plot, "DE_analysis_glmQLFit_DEA.pdf"), width = 6, height = 6)
+
+# prepare the variable
+decideTestsDGE_glmQLFit = NULL
+fits <- list()
+for (i in 1:ncol(contrasts.matrix)) {
+  
+  # select the contrasts
+  contr.name <- colnames(contrasts.matrix)[i]
+  message("   Working on ... ", contr.name)
+  ## Subset samples
+  #dge.temp <- dge[, dge$samples$group %in% names(which(contrasts.matrix[,i] != 0))]
+  
+  ## Redo TMM normalization
+  #dge.temp <- calcNormFactors(dge.temp) 
+  ## After TMM normalization
+  #log2cpm.temp <- edgeR::cpm(dge.temp, log=TRUE, normalized.lib.sizes=TRUE)
+  
+  # perform the differential expression test
+  qlf <- glmQLFTest(fit, contrast = contrasts.matrix[, contr.name])
+  
+  # plot the MD
+  plotMD(qlf)
+  
+  
+  # DE genes
+  print(table(de <- decideTests.DGELRT(qlf)))
+  decideT =  table(de <- decideTests.DGELRT(qlf))
+  
+  if (length(decideT)!= 3) {
+    if ('-1'%in%names(decideT)==F) {
+      decideT['-1'] = 0
+      
+    } 
+    
+    if ('1'%in%names(decideT)==F) {
+      decideT['1'] = 0
+    } 
+    
+    decideT = decideT[c('-1','0','1')]
+    
+  }
+  
+  decideTestsDGE_glmQLFit = rbind(decideTestsDGE_glmQLFit, decideT)
+  
+  
+  ## MA plot
+  detags <- rownames(dge)[as.logical(de)]
+  plotSmear(qlf, de.tags=detags, main=contr.name)
+  abline(h=c(-1, 1), col=myPalette2[2])
+  
+  ## add results to list
+  fits[[contr.name]] <- qlf
+  rm(qlf)
+  
+  ## add info needed by Shiny app
+  fits[[contr.name]]$contrasts <- contrasts.matrix[names(which(contrasts.matrix[,i] != 0)), i, drop=FALSE]
+  
+}
+dev.off()
+
+# save the fits
+# Save for shiny-app
+saveRDS(fits, file=file.path(out_dir_rds, "edgeR_fits_results_DEA_2.rds"))
