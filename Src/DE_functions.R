@@ -408,7 +408,7 @@ DE_analysis <- function(Final_sce, day, cluster, output){
 # simplify, boolean value, indicates if you want to simplify the result (TRUE by default)
 # isMouse, boolean value, indicate if the function must use the mouse genome or the human genome (TRUE by default)
 #####
-EnrichmentTerm_Analysis <- function(common, outputDir, mart, universe = NULL, simplify = T, isMouse = T){
+EnrichmentTerm_Analysis <- function(common, outputDir, mart = NULL, universe = NULL, simplify = T, isMouse = F){
   
   
   # create the output directory
@@ -420,17 +420,20 @@ EnrichmentTerm_Analysis <- function(common, outputDir, mart, universe = NULL, si
   
   
   # create the table of genes
-  genes <- getBM(filters = "ensembl_gene_id",
-                 attributes = c("ensembl_gene_id","entrezgene_id", "external_gene_name"),
-                 values = common,
-                 mart = mart)
+  #genes <- getBM(filters = "ensembl_gene_id",
+  #               attributes = c("ensembl_gene_id","entrezgene_id", "external_gene_name"),
+   #              values = common,
+    #             mart = mart)
+  #if(!is.null(universe)){
+  #  genes_uni <- getBM(filters = "ensembl_gene_id",
+   #                attributes = c("ensembl_gene_id","entrezgene_id", "external_gene_name"),
+  #                 values = universe,
+  #                 mart = mart)
+  #}
+  genes <- readRDS("Rds/human_prot.rds")
   if(!is.null(universe)){
-    genes_uni <- getBM(filters = "ensembl_gene_id",
-                   attributes = c("ensembl_gene_id","entrezgene_id", "external_gene_name"),
-                   values = universe,
-                   mart = mart)
+    genes_uni <- genes %>% dplyr::filter(ensembl_gene_id %in% universe)
   }
-  
   
   # set the different object for the genome
   if(isMouse){
@@ -477,12 +480,6 @@ EnrichmentTerm_Analysis <- function(common, outputDir, mart, universe = NULL, si
       # simplify the result
       if(simplify) tmp_enrich = clusterProfiler::simplify(tmp_enrich)
 
-      # write the excel files
-      if(!any(dim(as.data.frame(tmp_enrich)) == 0)){
-        write.xlsx(as.data.frame(tmp_enrich), file = file.path(dir_plot, "GO_term_analysis.xlsx"), col.names = T, row.names = F, sheetName = enrich, append = T)
-        gc()
-      }
-      
       # save the enrichment in the list
       if(!is.null(tmp_enrich)){
         list_Enrich_term <- c(list_Enrich_term, tmp_enrich)
@@ -501,12 +498,7 @@ EnrichmentTerm_Analysis <- function(common, outputDir, mart, universe = NULL, si
       
       if(!is.null(eKegg)){
         eKegg <- setReadable(eKegg, OrgDb = OrgDb, keyType = "ENTREZID")
-        # write the excel files
-        if(!any(dim(as.data.frame(eKegg)) == 0)){
-          write.xlsx(as.data.frame(eKegg), file = file.path(dir_plot, "KEGG_term_analysis.xlsx"), col.names = T, row.names = F, sheetName = "KEGG")
-          gc()
-        }
-      
+        
       }
       # save the enrichment in the list
       if(!is.null(eKegg)){
@@ -524,6 +516,9 @@ EnrichmentTerm_Analysis <- function(common, outputDir, mart, universe = NULL, si
   
   # save the names of list
   names(list_Enrich_term) = enrich_name
+  
+  # write the excel files
+  write_xlsx(lapply(list_Enrich_term, as.data.frame), path = file.path(dir_plot, "GO_KEGG_term_analysis.xlsx"))
   
   
   
