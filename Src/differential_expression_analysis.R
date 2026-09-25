@@ -307,7 +307,7 @@ getVolcanoplot_paper <-  function(dgeobject, FC = 0, FDR= 0.05, genes = NULL,  a
   if(addGenes){
     volcano <- volcano +
       geom_text_repel(data=subset(dge_DEG[dge_DEG$SYMBOL %in% genes,]), 
-                      color="black", aes(label=SYMBOL), size =89) #, min.segment.length = Inf)
+                      color="black", aes(label=SYMBOL), size = 8) #, min.segment.length = Inf)
   } 
   
   
@@ -660,7 +660,6 @@ for(name in names(fits)){
 
 
 
-
 ## prepare the custom GSEA -------------------------------------------------
 
 ### prepare the custom GSEA from first list of paper -------------------------------------------------
@@ -795,6 +794,31 @@ for(name in names(fits)){
   sapply(list_path, function(x)saveGseaPlot2_paper(gseaResult_custom, geneSetID = x, Dir_custom = Dir_custom))
   
 }
+
+
+
+# do the volcanoplots -------------------------------------------------
+
+# create the output directory for the volcanoplots
+out_volc <- create_dir(path = "Output/DEA/Plot/Volcanoplot")
+
+# do the volcanoplot
+volc <- getVolcanoplot_paper(fits$Treatment1vsControl, genes = c("HOXA9", "MEIS1", "PDS5A", "PBX3", "PDS5B", "MYC", "MOLM13_KMT2A_MLLT3_1", "MOLM13_KMT2A_MLLT3_2"), title = "PDS5A_treat1 vs Renilla", FC = 0.5)
+volc <- volc + theme_classic() + theme(plot.title = element_text(hjust = 0.5, size = 30),
+                                       axis.title = element_text(size = 22),
+                                       axis.text = element_text(size = 20))
+saveFigures(fileName = "volcanoplot_final_paper_Pds5aTreat1vsRenilla_FDR0.05_FC0.5", ggplot = volc, dirPlot = out_volc)
+
+
+# do the volcanoplot
+volc <- getVolcanoplot_paper(fits$Treatment2vsControl, genes = c("HOXA9", "MEIS1", "PDS5A", "PBX3", "PDS5B", "MYC", "MOLM13_KMT2A_MLLT3_1", "MOLM13_KMT2A_MLLT3_2"), title = "PDS5A_treat1 vs Renilla", FC = 0.5)
+volc <- volc + theme_classic() + theme(plot.title = element_text(hjust = 0.5, size = 30),
+                                       axis.title = element_text(size = 22),
+                                       axis.text = element_text(size = 20))
+saveFigures(fileName = "volcanoplot_final_paper_Pds5aTreat2vsRenilla_FDR0.05_FC0.5", ggplot = volc, dirPlot = out_volc)
+
+
+
 
 
 
