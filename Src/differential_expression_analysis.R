@@ -21,7 +21,7 @@ library(ggrepel)
 library(openxlsx)
 library(pathview)
 library(MetaboSignal)
-
+library(ggpubr)
 
 ## load the functions -----------------------------------------
 source("Src/DE_functions.R")
@@ -419,7 +419,7 @@ saveFigures(fileName = "density_Filtering_EdgeRfunction", ggplot = density_plot,
 dge2 <- dge2[keep_filter, ]
 
 # check the genes in the dge2 object
-table(dge2$genes$GENEID %in% c(human_prot$ensembl_gene_id[human_prot$external_gene_name %in% c("HOXA9", "MEIS1", "PDS5A", "PBX3")], "MOLM13_KMT2A_MLLT3_1", "MOLM13_KMT2A_MLLT3_2"))
+table(dge2$genes$GENEID %in% c(human_prot$ensembl_gene_id[human_prot$external_gene_name %in% c("HOXA9", "MEIS1", "PDS5A", "PBX3", "MYC")], "MOLM13_KMT2A_MLLT3_1", "MOLM13_KMT2A_MLLT3_2"))
 # FALSE  TRUE 
 # 15514     6
 
@@ -745,16 +745,14 @@ Ferraro_MYC_target_human = sapply(Ferraro_MYC_target_human, function(x) strsplit
 Ferraro_MYC_target_human = na.omit(Ferraro_MYC_target_human)
 Ferraro_MYC_target_human = as.vector(Ferraro_MYC_target_human)
 
+
 # convert to ensID genes
 Ferraro_MYC_target_human_ensID <- unique(human_prot$ensembl_gene_id[toupper(human_prot$external_gene_name) %in% toupper(unique(Ferraro_MYC_target_human))])
-
 
 
 # create the custom pathways
 custom_pathways <- list("Slany Hoxa9 activated" = hoxa9_activated_ensID,
                         "Slany Hoxa9 repressed" = hoxa9_repressed_ensID,
-                        "Slany ChIPseq mouse promoter" = unique(mm_Chip$`Nearest Ensembl`[grep(pattern = "promoter", mm_Chip$Annotation)]),
-                        "Slany ChIPseq human promoter" = unique(ortho_genes_prom$mmusculus_homolog_ensembl_gene),
                         "Slany Meis1 induced" = Meis1_induced_ensID,
                         "Slany Meis1 repressed" = Meis1_repressed_ensID,
                         "Slany Meis1 Hoxa9 up comp" = Meis1_Hoxa9_up_comp_ensID,
@@ -766,3 +764,77 @@ custom_pathways <- list("Slany Hoxa9 activated" = hoxa9_activated_ensID,
 
 
 
+### perform the custom GSEA -------------------------------------------------
+
+for(name in names(fits)){
+  
+  # create the output directory for the custom GSEA
+  Dir_custom <- create_dir(path = file.path("Output/DEA/GSEA_custom_v2", name)) # based on GSEA formula
+  
+  # get the tmp_fit
+  tmp_fit <- fits[[name]]
+  
+  # create the list of genes for GSEA
+  rank_val = tmp_fit$table$logFC / abs(tmp_fit$table$logFC) * -log10(tmp_fit$table$PValue)
+  id_sort = order(rank_val, decreasing = T) #id_sort = order(fits[[name]]$table$logFC, decreasing = T)
+  table_GSEA = fits[[name]]$table[id_sort,]
+  geneList_GSEA = rank_val[id_sort] # geneList_GSEA = table_GSEA$logFC
+  names(geneList_GSEA) = rownames(table_GSEA)
+  
+  # perform the custom GSEA
+  fgsea_result <- getGSEA_custom(custom_pathways = custom_pathways, geneList_GSEA = geneList_GSEA,
+                                 Dir_custom = Dir_custom, name = name)
+  
+  # save the fgsearesult in rds file
+  saveRDS(fgsea_result, file = file.path(Dir_custom, "fgsea_result.rds"))
+  
+  # create customized plot for the Federica's paper
+  gseaResult_custom <- getGSEAResult(fgseaRes = fgsea_result)
+  list_path <- c("Slany Meis1 induced", "Slany Hoxa9 repressed", 
+                 "Slany Meis1 repressed", "Slany Hoxa9 activated", "Ferraro MYC")
+  sapply(list_path, function(x)saveGseaPlot2_paper(gseaResult_custom, geneSetID = x, Dir_custom = Dir_custom))
+  
+}
+
+
+
+# DEG comparisons -------------------------------------------------
+
+
+# create the dataframe to save the comparison between the different DEA
+dt_DEA_comp_tmp1 <- as.data.frame(topTags(fits$Treatment1vsControl, n = nrow(fits$Treatment1vsControl))) %>% dplyr::select(GENEID, SYMBOL, logFC, PValue, FDR)
+dt_DEA_comp_tmp2 <- as.data.frame(topTags(fits$Treatment2vsControl, n = nrow(fits$Treatment1vsControl))) %>% dplyr::select(GENEID, SYMBOL, logFC, PValue, FDR)
+dt_DEA_comp <- merge(x= dt_DEA_comp_tmp1, y =dt_DEA_comp_tmp2[, -2], by = "GENEID", suffixes = c("_treat1","_treat2"))
+
+# create the scatterplot
+ggplot(dt_DEA_comp, aes(x = logFC_treat1, y = logFC_treat2)) + geom_point() + 
+  theme_bw() + geom_smooth(method = lm) + 
+  stat_cor(label.x.npc = "middle", label.y.npc = "top") +
+  xlab("FC Treatment 1 (log2)") + ylab("FC Treatment 2 (log2)")
+
+# read the fit files from the RN2 cell lines
+fits_RN2 <- readRDS("Rds/edgeR_fits_results_DEA_2.rds")
+# convert to data.frame
+dt_RN2 <- as.data.frame(topTags(fits_RN2$Pds5avsRenilla, n = nrow(fits_RN2$Pds5avsRenilla))) %>% dplyr::select(GENEID, SYMBOL, logFC, PValue, FDR)
+# add the orthologous name
+dt_RN2 = merge(x = dt_RN2, rbind(unique(ortho[, c("ensembl_gene_id", "mmusculus_homolog_ensembl_gene")]), c("ENSG00000136997", "ENSMUSG00000022346")), by.x = "GENEID", by.y = "mmusculus_homolog_ensembl_gene", all.x =T, sort = F) # add missing orthologous MYC id
+# update the colnames
+colnames(dt_RN2)[2:4] = paste0(colnames(dt_RN2)[2:4], "_RN2")
+
+
+# merge with the dt_DEA_comp
+dt_DEA_comp <- merge(x= dt_DEA_comp, y =dt_RN2[, -1], by.x = "GENEID", by.y = "ensembl_gene_id", sort = F)
+
+
+# create the scatterplot
+ggplot(dt_DEA_comp, aes(x = logFC_treat1, y = logFC_RN2)) + geom_point() + 
+  theme_bw() + geom_smooth(method = lm) + 
+  stat_cor(label.x.npc = "middle", label.y.npc = "top") +
+  xlab("FC Treatment 1 (log2)") + ylab("FC RN2 (log2)")
+
+
+# create the scatterplot
+ggplot(dt_DEA_comp, aes(x = logFC_treat2, y = logFC_RN2)) + geom_point() + 
+  theme_bw() + geom_smooth(method = lm) + 
+  stat_cor(label.x.npc = "middle", label.y.npc = "top") +
+  xlab("FC Treatment 2 (log2)") + ylab("FC RN2 (log2)")
