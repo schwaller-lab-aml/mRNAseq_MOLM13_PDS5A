@@ -1136,3 +1136,26 @@ saveScatterPathway(output = out_scatter_path, dt_DEA_comp = dt_DEA_comp, pathway
 saveScatterPathway(output = out_scatter_path, dt_DEA_comp = dt_DEA_comp, pathway = H_MYC_v2_EnsID, name = "Hallmark_MYC_2")
 
 
+### perform the ORA for the common DEGs -------------------------------------------------
+
+# get the list of DEG per comparison (FDR <= 5%)
+dt_DEA_comp$DEG_RN2 <- ifelse(dt_DEA_comp$sign_RN2, ifelse(dt_DEA_comp$logFC_RN2 < 0, "Down", "Up"), NA) 
+dt_DEA_comp$DEG_treat1 <- ifelse(dt_DEA_comp$sign_treat1, ifelse(dt_DEA_comp$logFC_treat1 < 0, "Down", "Up"), NA) 
+dt_DEA_comp$DEG_treat2 <- ifelse(dt_DEA_comp$sign_treat2, ifelse(dt_DEA_comp$logFC_treat2 < 0, "Down", "Up"), NA) 
+
+# get the list of similar DEG RN2 and treat1 from Ferraro's list
+Ferraro_DEG_RN2_treat1 <- dt_DEA_comp %>% dplyr::filter(GENEID %in% Ferraro_MYC_target_human_ensID & !is.na(DEG_RN2) & !is.na(DEG_treat1)) %>% dplyr::pull(GENEID)
+Ferraro_DEG_RN2_treat2 <- dt_DEA_comp %>% dplyr::filter(GENEID %in% Ferraro_MYC_target_human_ensID & !is.na(DEG_RN2) & !is.na(DEG_treat2)) %>% dplyr::pull(GENEID)
+
+# perform the ORA
+EnrichmentTerm_Analysis(common = Ferraro_DEG_RN2_treat1, 
+                        outputDir = "Output/DEA/Scatterplots/Pathway/ORA/Ferraro_RN2_treat1/Universe",
+                        universe = dt_DEA_comp$GENEID)
+EnrichmentTerm_Analysis(common = Ferraro_DEG_RN2_treat1, 
+                        outputDir = "Output/DEA/Scatterplots/Pathway/ORA/Ferraro_RN2_treat1")
+EnrichmentTerm_Analysis(common = Ferraro_DEG_RN2_treat2, 
+                        outputDir = "Output/DEA/Scatterplots/Pathway/ORA/Ferraro_RN2_treat2/Universe",
+                        universe = dt_DEA_comp$GENEID)
+EnrichmentTerm_Analysis(common = Ferraro_DEG_RN2_treat2, 
+                        outputDir = "Output/DEA/Scatterplots/Pathway/ORA/Ferraro_RN2_treat2")
+
