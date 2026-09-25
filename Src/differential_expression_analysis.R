@@ -22,6 +22,7 @@ library(openxlsx)
 library(pathview)
 library(MetaboSignal)
 library(ggpubr)
+library(ggVennDiagram)
 
 ## load the functions -----------------------------------------
 source("Src/DE_functions.R")
@@ -928,6 +929,116 @@ saveFigures(fileName = "comp_Treat2VsRN2_sign", ggplot = scatterplot, dirPlot = 
 
 
 
+# create the output directory for the Venn diagram
+out_Venn <- create_dir(path = "Output/DEA/VennDiagram")
+
+# do the venn diagram for the DEG comparisons between MOLM-13 and RN2
+venn_down <- ggVennDiagram(list("treat 1" = dt_DEA_comp %>% dplyr::filter(sign_treat1 & logFC_treat1 < 0) %>% dplyr::pull(GENEID),
+                           "treat 2" = dt_DEA_comp %>% dplyr::filter(sign_treat2 & logFC_treat2 < 0) %>% dplyr::pull(GENEID),
+                           "RN2" = dt_DEA_comp %>% dplyr::filter(sign_RN2 & logFC_RN2 < 0) %>% dplyr::pull(GENEID)), label_alpha = 0, label = "count") +
+  theme(legend.position = "none") + scale_fill_gradient(low="grey90",high = "red")
+saveFigures("Venn_diagram_all_down", ggplot = venn_down, dirPlot = out_Venn)
+
+
+# do the venn diagram for the DEG comparisons between MOLM-13 and RN2
+venn_up <- ggVennDiagram(list("treat 1" = dt_DEA_comp %>% dplyr::filter(sign_treat1 & logFC_treat1 > 0) %>% dplyr::pull(GENEID),
+                                "treat 2" = dt_DEA_comp %>% dplyr::filter(sign_treat2 & logFC_treat2 > 0) %>% dplyr::pull(GENEID),
+                                "RN2" = dt_DEA_comp %>% dplyr::filter(sign_RN2 & logFC_RN2 > 0) %>% dplyr::pull(GENEID)), label_alpha = 0, label = "count") +
+  theme(legend.position = "none") + scale_fill_gradient(low="grey90",high = "red")
+saveFigures("Venn_diagram_all_up", ggplot = venn_up, dirPlot = out_Venn)
+
+# do the venn diagram for the DEG comparisons between MOLM-13 and RN2
+venn_all <- ggVennDiagram(list("treat 1" = dt_DEA_comp %>% dplyr::filter(sign_treat1) %>% dplyr::pull(GENEID),
+                              "treat 2" = dt_DEA_comp %>% dplyr::filter(sign_treat2) %>% dplyr::pull(GENEID),
+                              "RN2" = dt_DEA_comp %>% dplyr::filter(sign_RN2) %>% dplyr::pull(GENEID)), label_alpha = 0, label = "count") +
+  theme(legend.position = "none") + scale_fill_gradient(low="grey90",high = "red")
+saveFigures("Venn_diagram_all", ggplot = venn_all, dirPlot = out_Venn)
+
+
+# do the venn diagram for the DEG comparisons between MOLM-13 and RN2
+venn_down <- ggVennDiagram(list("treat 1" = dt_DEA_comp %>% dplyr::filter(sign_treat1 & logFC_treat1 < 0) %>% dplyr::pull(GENEID),
+                                "RN2" = dt_DEA_comp %>% dplyr::filter(sign_RN2 & logFC_RN2 < 0) %>% dplyr::pull(GENEID)), label_alpha = 0, label = "count") +
+  theme(legend.position = "none") + scale_fill_gradient(low="grey90",high = "red")
+saveFigures("Venn_diagram_treat1_down", ggplot = venn_down, dirPlot = out_Venn)
+
+
+# do the venn diagram for the DEG comparisons between MOLM-13 and RN2
+venn_up <- ggVennDiagram(list("treat 1" = dt_DEA_comp %>% dplyr::filter(sign_treat1 & logFC_treat1 > 0) %>% dplyr::pull(GENEID),
+                              "RN2" = dt_DEA_comp %>% dplyr::filter(sign_RN2 & logFC_RN2 > 0) %>% dplyr::pull(GENEID)), label_alpha = 0, label = "count") +
+  theme(legend.position = "none") + scale_fill_gradient(low="grey90",high = "red")
+saveFigures("Venn_diagram_treat1_up", ggplot = venn_up, dirPlot = out_Venn)
+
+# do the venn diagram for the DEG comparisons between MOLM-13 and RN2
+venn_all <- ggVennDiagram(list("treat 1" = dt_DEA_comp %>% dplyr::filter(sign_treat1) %>% dplyr::pull(GENEID),
+                               "RN2" = dt_DEA_comp %>% dplyr::filter(sign_RN2) %>% dplyr::pull(GENEID)), label_alpha = 0, label = "count") +
+  theme(legend.position = "none") + scale_fill_gradient(low="grey90",high = "red")
+saveFigures("Venn_diagram_treat1", ggplot = venn_all, dirPlot = out_Venn)
+
+
+
+# do the venn diagram for the DEG comparisons between MOLM-13 and RN2
+venn_down <- ggVennDiagram(list("treat 1" = dt_DEA_comp %>% dplyr::filter(sign_treat1 & logFC_treat1 < -0.5) %>% dplyr::pull(GENEID),
+                                "RN2" = dt_DEA_comp %>% dplyr::filter(sign_RN2 & logFC_RN2 < -0.5) %>% dplyr::pull(GENEID)), label_alpha = 0, label = "count") +
+  theme(legend.position = "none") + scale_fill_gradient(low="grey90",high = "red")
+saveFigures("Venn_diagram_treat1_down_FC0.5", ggplot = venn_down, dirPlot = out_Venn)
+
+
+# do the venn diagram for the DEG comparisons between MOLM-13 and RN2
+venn_up <- ggVennDiagram(list("treat 1" = dt_DEA_comp %>% dplyr::filter(sign_treat1 & logFC_treat1 > 0.5) %>% dplyr::pull(GENEID),
+                              "RN2" = dt_DEA_comp %>% dplyr::filter(sign_RN2 & logFC_RN2 > 0.5) %>% dplyr::pull(GENEID)), label_alpha = 0, label = "count") +
+  theme(legend.position = "none") + scale_fill_gradient(low="grey90",high = "red")
+saveFigures("Venn_diagram_treat1_up_FC0.5", ggplot = venn_up, dirPlot = out_Venn)
+
+# do the venn diagram for the DEG comparisons between MOLM-13 and RN2
+venn_all <- ggVennDiagram(list("treat 1" = dt_DEA_comp %>% dplyr::filter(sign_treat1 & abs(logFC_treat1) > 0.5) %>% dplyr::pull(GENEID),
+                               "RN2" = dt_DEA_comp %>% dplyr::filter(sign_RN2 & abs(logFC_RN2) > 0.5) %>% dplyr::pull(GENEID)), label_alpha = 0, label = "count") +
+  theme(legend.position = "none") + scale_fill_gradient(low="grey90",high = "red")
+saveFigures("Venn_diagram_treat1_FC0.5", ggplot = venn_all, dirPlot = out_Venn)
+
+
+
+
+# do the venn diagram for the DEG comparisons between MOLM-13 and RN2
+venn_down <- ggVennDiagram(list("treat 2" = dt_DEA_comp %>% dplyr::filter(sign_treat2 & logFC_treat2 < -0.5) %>% dplyr::pull(GENEID),
+                                "RN2" = dt_DEA_comp %>% dplyr::filter(sign_RN2 & logFC_RN2 < -0.5) %>% dplyr::pull(GENEID)), label_alpha = 0, label = "count") +
+  theme(legend.position = "none") + scale_fill_gradient(low="grey90",high = "red")
+saveFigures("Venn_diagram_treat2_down_FC0.5", ggplot = venn_down, dirPlot = out_Venn)
+
+
+# do the venn diagram for the DEG comparisons between MOLM-13 and RN2
+venn_up <- ggVennDiagram(list("treat 2" = dt_DEA_comp %>% dplyr::filter(sign_treat2 & logFC_treat2 > 0.5) %>% dplyr::pull(GENEID),
+                              "RN2" = dt_DEA_comp %>% dplyr::filter(sign_RN2 & logFC_RN2 > 0.5) %>% dplyr::pull(GENEID)), label_alpha = 0, label = "count") +
+  theme(legend.position = "none") + scale_fill_gradient(low="grey90",high = "red")
+saveFigures("Venn_diagram_treat2_up_FC0.5", ggplot = venn_up, dirPlot = out_Venn)
+
+# do the venn diagram for the DEG comparisons between MOLM-13 and RN2
+venn_all <- ggVennDiagram(list("treat 2" = dt_DEA_comp %>% dplyr::filter(sign_treat2 & abs(logFC_treat2) > 0.5) %>% dplyr::pull(GENEID),
+                               "RN2" = dt_DEA_comp %>% dplyr::filter(sign_RN2 & abs(logFC_RN2) > 0.5) %>% dplyr::pull(GENEID)), label_alpha = 0, label = "count") +
+  theme(legend.position = "none") + scale_fill_gradient(low="grey90",high = "red")
+saveFigures("Venn_diagram_treat2_FC0.5", ggplot = venn_all, dirPlot = out_Venn)
+
+
+
+# do the venn diagram for the DEG comparisons between MOLM-13 and RN2
+venn_down <- ggVennDiagram(list("treat 2" = dt_DEA_comp %>% dplyr::filter(sign_treat2 & logFC_treat2 < 0) %>% dplyr::pull(GENEID),
+                                "RN2" = dt_DEA_comp %>% dplyr::filter(sign_RN2 & logFC_RN2 < 0) %>% dplyr::pull(GENEID)), label_alpha = 0, label = "count") +
+  theme(legend.position = "none") + scale_fill_gradient(low="grey90",high = "red")
+saveFigures("Venn_diagram_treat2_down", ggplot = venn_down, dirPlot = out_Venn)
+
+
+# do the venn diagram for the DEG comparisons between MOLM-13 and RN2
+venn_up <- ggVennDiagram(list("treat 2" = dt_DEA_comp %>% dplyr::filter(sign_treat2 & logFC_treat2 > 0) %>% dplyr::pull(GENEID),
+                              "RN2" = dt_DEA_comp %>% dplyr::filter(sign_RN2 & logFC_RN2 > 0) %>% dplyr::pull(GENEID)), label_alpha = 0, label = "count") +
+  theme(legend.position = "none") + scale_fill_gradient(low="grey90",high = "red")
+saveFigures("Venn_diagram_treat2_up", ggplot = venn_up, dirPlot = out_Venn)
+
+# do the venn diagram for the DEG comparisons between MOLM-13 and RN2
+venn_all <- ggVennDiagram(list("treat 2" = dt_DEA_comp %>% dplyr::filter(sign_treat2) %>% dplyr::pull(GENEID),
+                               "RN2" = dt_DEA_comp %>% dplyr::filter(sign_RN2) %>% dplyr::pull(GENEID)), label_alpha = 0, label = "count") +
+  theme(legend.position = "none") + scale_fill_gradient(low="grey90",high = "red")
+saveFigures("Venn_diagram_treat2", ggplot = venn_all, dirPlot = out_Venn)
+
+
 ## do the scatterplot based on pathways -------------------------------------------------
 
 # function to create scatterplot based on custom pathways
@@ -936,19 +1047,39 @@ saveScatterPathway <- function(output, dt_DEA_comp, pathway, name){
   # select significatif DEGs
   dt_DEA_comp_path <- dt_DEA_comp %>% dplyr::filter(GENEID %in% pathway)
   
+  # get list of Down_DEG
+  down_RN2_treat1 <- dt_DEA_comp_path %>% dplyr::filter(sign_RN2 & sign_treat1 & (logFC_RN2 < 0 & logFC_treat1 < 0)) %>% dplyr::pull(GENEID)
+  up_RN2_treat1 <- dt_DEA_comp_path %>% dplyr::filter(sign_RN2 & sign_treat1 & (logFC_RN2 > 0 & logFC_treat1 > 0)) %>% dplyr::pull(GENEID)
+  down_RN2_treat2 <- dt_DEA_comp_path %>% dplyr::filter(sign_RN2 & sign_treat2 & (logFC_RN2 < 0 & logFC_treat2 < 0)) %>% dplyr::pull(GENEID)
+  up_RN2_treat2 <- dt_DEA_comp_path %>% dplyr::filter(sign_RN2 & sign_treat2 & (logFC_RN2 > 0 & logFC_treat2 > 0)) %>% dplyr::pull(GENEID)
+  
+  
   # add column for DEG
-  dt_DEA_comp_path$colorSignTreat2 = ifelse(dt_DEA_comp_path$sign_RN2, "DEG in RN2", "undysregulated")
-  dt_DEA_comp_path$colorSignTreat2 = ifelse(dt_DEA_comp_path$sign_treat2, "DEG in MOLM13", "undysregulated")
-  dt_DEA_comp_path$colorSignTreat2 = ifelse(dt_DEA_comp_path$sign_treat2 & dt_DEA_comp_path$sign_RN2, "DEG in all", "undysregulated")
-  dt_DEA_comp_path$colorSignTreat1 = ifelse(dt_DEA_comp_path$sign_RN2, "DEG in RN2", "undysregulated")
-  dt_DEA_comp_path$colorSignTreat1 = ifelse(dt_DEA_comp_path$sign_treat1, "DEG in MOLM13", "undysregulated")
-  dt_DEA_comp_path$colorSignTreat1 = ifelse(dt_DEA_comp_path$sign_treat1 & dt_DEA_comp_path$sign_RN2, "DEG in all", "undysregulated")
+  dt_DEA_comp_path$colorSignTreat2 = "undysregulated"
+  #dt_DEA_comp_path$colorSignTreat2[dt_DEA_comp_path$sign_RN2] = "DEG in RN2"
+  #dt_DEA_comp_path$colorSignTreat2[dt_DEA_comp_path$sign_treat2] = "DEG in treat2"
+  #dt_DEA_comp_path$colorSignTreat2[dt_DEA_comp_path$sign_RN2 & dt_DEA_comp_path$sign_treat2] = "DEG in all (bad)"
+  dt_DEA_comp_path$colorSignTreat2[dt_DEA_comp_path$GENEID %in% c(down_RN2_treat2, up_RN2_treat2)] = "similar DEG"
+  
+  
+  dt_DEA_comp_path$colorSignTreat1 = "undysregulated"
+  #dt_DEA_comp_path$colorSignTreat1[dt_DEA_comp_path$sign_RN2] = "DEG in RN2"
+  #dt_DEA_comp_path$colorSignTreat1[dt_DEA_comp_path$sign_treat1] = "DEG in treat1"
+  #dt_DEA_comp_path$colorSignTreat1[dt_DEA_comp_path$sign_RN2 & dt_DEA_comp_path$sign_treat1] = "DEG in all (bad)"
+  dt_DEA_comp_path$colorSignTreat1[dt_DEA_comp_path$GENEID %in% c(down_RN2_treat1, up_RN2_treat1)] = "similar DEG"
+  
+  
+  dt_DEA_comp_path$colorSignTreats = "undysregulated"
+  #dt_DEA_comp_path$colorSignTreats[dt_DEA_comp_path$sign_treat2] = "DEG in treat2"
+  #dt_DEA_comp_path$colorSignTreats[dt_DEA_comp_path$sign_treat1] = "DEG in treat1"
+  dt_DEA_comp_path$colorSignTreats[dt_DEA_comp_path$sign_treat1 & dt_DEA_comp_path$sign_treat2] = "similar DEG"
   
   
   # create the scatterplot
   scatterplot <- ggplot(dt_DEA_comp_path, aes(x = logFC_treat2, y = logFC_RN2, colour = colorSignTreat2)) + geom_point() + 
-    theme_bw() + geom_smooth(method = lm) + 
-    scale_colour_manual(values = c("undysregulated" = "black", "DEG in RN2" = "red", "DEG in MOLM13" = "darkgreen", "DEG in all" = "blue")) + 
+    theme_bw() + geom_smooth(method = lm, se = F) + 
+    #scale_colour_manual(values = c("undysregulated" = "black",  "DEG in RN2" = "red", "DEG in treat2" = "darkgreen", "DEG in all" = "blue", "DEG in all (bad)" = "cyan3")) + 
+    scale_colour_manual(values = c("undysregulated" = "black",  "similar DEG" = "red")) + 
     stat_cor(label.x.npc = "middle", label.y.npc = "top") +
     xlab("FC Treatment 2 (log2)") + ylab("FC RN2 (log2)") +
     xlim(-max(abs(dt_DEA_comp_path$logFC_treat2)), max(abs(dt_DEA_comp_path$logFC_treat2))) +
@@ -961,8 +1092,9 @@ saveScatterPathway <- function(output, dt_DEA_comp, pathway, name){
   
   # create the scatterplot
   scatterplot <- ggplot(dt_DEA_comp_path, aes(x = logFC_treat1, y = logFC_RN2, colour = colorSignTreat1)) + geom_point() + 
-    theme_bw() + geom_smooth(method = lm) + 
-    scale_colour_manual(values = c("undysregulated" = "black", "DEG in RN2" = "red", "DEG in MOLM13" = "darkgreen", "DEG in all" = "blue")) + 
+    theme_bw() + geom_smooth(method = lm,  se = F) + 
+    #scale_colour_manual(values = c("undysregulated" = "black", "DEG in RN2" = "red", "DEG in treat1" = "purple", "DEG in all" = "blue", "DEG in all (bad)" = "cyan3")) + 
+    scale_colour_manual(values = c("undysregulated" = "black",  "similar DEG" = "red")) + 
     stat_cor(label.x.npc = "middle", label.y.npc = "top") +
     xlab("FC Treatment 1 (log2)") + ylab("FC RN2 (log2)")  +
     xlim(-max(abs(dt_DEA_comp_path$logFC_treat1)), max(abs(dt_DEA_comp_path$logFC_treat1))) +
@@ -971,6 +1103,21 @@ saveScatterPathway <- function(output, dt_DEA_comp, pathway, name){
   
   # save in the figures
   saveFigures(fileName = paste0("comp_", name, "_Treat1VsRN2"), ggplot = scatterplot, dirPlot = output)
+  
+  
+  # create the scatterplot
+  scatterplot <- ggplot(dt_DEA_comp_path, aes(x = logFC_treat1, y = logFC_treat2, colour = colorSignTreats)) + geom_point() + 
+    theme_bw() + geom_smooth(method = lm,  se = F) + 
+    #scale_colour_manual(values = c("undysregulated" = "black", "DEG in treat1" = "purple", "DEG in treat2" = "darkgreen", "DEG in all" = "blue")) + 
+    scale_colour_manual(values = c("undysregulated" = "black",  "similar DEG" = "red")) + 
+    stat_cor(label.x.npc = "middle", label.y.npc = "top") +
+    xlab("FC Treatment 1 (log2)") + ylab("FC Treatment 2 (log2)")  +
+    xlim(-max(abs(dt_DEA_comp_path$logFC_treat1)), max(abs(dt_DEA_comp_path$logFC_treat1))) +
+    ylim(-max(abs(dt_DEA_comp_path$logFC_treat2)), max(abs(dt_DEA_comp_path$logFC_treat2))) + 
+    ggtitle(paste0("comparison ", name,"'s pathway "))
+  
+  # save in the figures
+  saveFigures(fileName = paste0("comp_", name, "_Treat1VsTreat2"), ggplot = scatterplot, dirPlot = output)
   
   
 }
