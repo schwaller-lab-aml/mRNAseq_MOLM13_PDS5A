@@ -820,21 +820,15 @@ saveFigures(fileName = "volcanoplot_final_paper_Pds5aTreat2vsRenilla_FDR0.05_FC0
 
 
 
-
-
 # DEG comparisons -------------------------------------------------
 
+# create the output directory for the scatterplots
+out_scatter <- create_dir(path = "Output/DEA/Scatterplots")
 
 # create the dataframe to save the comparison between the different DEA
 dt_DEA_comp_tmp1 <- as.data.frame(topTags(fits$Treatment1vsControl, n = nrow(fits$Treatment1vsControl))) %>% dplyr::select(GENEID, SYMBOL, logFC, PValue, FDR)
 dt_DEA_comp_tmp2 <- as.data.frame(topTags(fits$Treatment2vsControl, n = nrow(fits$Treatment1vsControl))) %>% dplyr::select(GENEID, SYMBOL, logFC, PValue, FDR)
 dt_DEA_comp <- merge(x= dt_DEA_comp_tmp1, y =dt_DEA_comp_tmp2[, -2], by = "GENEID", suffixes = c("_treat1","_treat2"))
-
-# create the scatterplot
-ggplot(dt_DEA_comp, aes(x = logFC_treat1, y = logFC_treat2)) + geom_point() + 
-  theme_bw() + geom_smooth(method = lm) + 
-  stat_cor(label.x.npc = "middle", label.y.npc = "top") +
-  xlab("FC Treatment 1 (log2)") + ylab("FC Treatment 2 (log2)")
 
 # read the fit files from the RN2 cell lines
 fits_RN2 <- readRDS("Rds/edgeR_fits_results_DEA_2.rds")
@@ -843,22 +837,155 @@ dt_RN2 <- as.data.frame(topTags(fits_RN2$Pds5avsRenilla, n = nrow(fits_RN2$Pds5a
 # add the orthologous name
 dt_RN2 = merge(x = dt_RN2, rbind(unique(ortho[, c("ensembl_gene_id", "mmusculus_homolog_ensembl_gene")]), c("ENSG00000136997", "ENSMUSG00000022346")), by.x = "GENEID", by.y = "mmusculus_homolog_ensembl_gene", all.x =T, sort = F) # add missing orthologous MYC id
 # update the colnames
-colnames(dt_RN2)[2:4] = paste0(colnames(dt_RN2)[2:4], "_RN2")
+colnames(dt_RN2)[2:5] = paste0(colnames(dt_RN2)[2:5], "_RN2")
 
 
 # merge with the dt_DEA_comp
 dt_DEA_comp <- merge(x= dt_DEA_comp, y =dt_RN2[, -1], by.x = "GENEID", by.y = "ensembl_gene_id", sort = F)
 
-
-# create the scatterplot
-ggplot(dt_DEA_comp, aes(x = logFC_treat1, y = logFC_RN2)) + geom_point() + 
-  theme_bw() + geom_smooth(method = lm) + 
-  stat_cor(label.x.npc = "middle", label.y.npc = "top") +
-  xlab("FC Treatment 1 (log2)") + ylab("FC RN2 (log2)")
+# add the significatifs columns
+dt_DEA_comp$sign_treat1 = dt_DEA_comp$FDR_treat1 <= 0.05
+dt_DEA_comp$sign_treat2 = dt_DEA_comp$FDR_treat2 <= 0.05
+dt_DEA_comp$sign_RN2 = dt_DEA_comp$FDR_RN2 <= 0.05
 
 
 # create the scatterplot
-ggplot(dt_DEA_comp, aes(x = logFC_treat2, y = logFC_RN2)) + geom_point() + 
+scatterplot <- ggplot(dt_DEA_comp, aes(x = logFC_treat1, y = logFC_treat2)) + geom_point() + 
   theme_bw() + geom_smooth(method = lm) + 
   stat_cor(label.x.npc = "middle", label.y.npc = "top") +
-  xlab("FC Treatment 2 (log2)") + ylab("FC RN2 (log2)")
+  xlab("FC Treatment 1 (log2)") + ylab("FC Treatment 2 (log2)") + 
+  ggtitle("comparison treatment 1 vs treatment 2")
+
+# save in the figures
+saveFigures(fileName = "comp_Treat1VsTreat2", ggplot = scatterplot, dirPlot = out_scatter)
+
+
+# select significatif DEGs
+dt_DEA_comp_sign <- dt_DEA_comp %>% dplyr::filter(sign_treat1 | sign_treat2)
+
+# create the scatterplot
+scatterplot <- ggplot(dt_DEA_comp_sign, aes(x = logFC_treat1, y = logFC_treat2)) + geom_point() + 
+  theme_bw() + geom_smooth(method = lm) + 
+  stat_cor(label.x.npc = "middle", label.y.npc = "top") +
+  xlab("FC Treatment 1 (log2)") + ylab("FC Treatment 2 (log2)") + 
+  ggtitle("comparison treatment 1 vs treatment 2")
+
+# save in the figures
+saveFigures(fileName = "comp_Treat1VsTreat2_sign", ggplot = scatterplot, dirPlot = out_scatter)
+
+
+
+
+# create the scatterplot
+scatterplot <- ggplot(dt_DEA_comp, aes(x = logFC_treat1, y = logFC_RN2)) + geom_point() + 
+  theme_bw() + geom_smooth(method = lm) + 
+  stat_cor(label.x.npc = "middle", label.y.npc = "top") +
+  xlab("FC Treatment 1 (log2)") + ylab("FC RN2 (log2)") + 
+  ggtitle("comparison treatment 1 vs RN2")
+
+# save in the figures
+saveFigures(fileName = "comp_Treat1VsRN2", ggplot = scatterplot, dirPlot = out_scatter)
+
+# select significatif DEGs
+dt_DEA_comp_sign <- dt_DEA_comp %>% dplyr::filter(sign_treat1 | sign_RN2)
+
+# create the scatterplot
+scatterplot <- ggplot(dt_DEA_comp_sign, aes(x = logFC_treat1, y = logFC_RN2)) + geom_point() + 
+  theme_bw() + geom_smooth(method = lm) + 
+  stat_cor(label.x.npc = "middle", label.y.npc = "top") +
+  xlab("FC Treatment 1 (log2)") + ylab("FC RN2 (log2)") + 
+  ggtitle("comparison treatment 1 vs RN2")
+
+# save in the figures
+saveFigures(fileName = "comp_Treat1VsRN2_sign", ggplot = scatterplot, dirPlot = out_scatter)
+
+
+
+
+# create the scatterplot
+scatterplot <- ggplot(dt_DEA_comp, aes(x = logFC_treat2, y = logFC_RN2)) + geom_point() + 
+  theme_bw() + geom_smooth(method = lm) + 
+  stat_cor(label.x.npc = "middle", label.y.npc = "top") +
+  xlab("FC Treatment 2 (log2)") + ylab("FC RN2 (log2)") + 
+  ggtitle("comparison treatment 2 vs RN2")
+
+# save in the figures
+saveFigures(fileName = "comp_Treat2VsRN2", ggplot = scatterplot, dirPlot = out_scatter)
+
+
+# select significatif DEGs
+dt_DEA_comp_sign <- dt_DEA_comp %>% dplyr::filter(sign_treat2 | sign_RN2)
+
+# create the scatterplot
+scatterplot <- ggplot(dt_DEA_comp_sign, aes(x = logFC_treat2, y = logFC_RN2)) + geom_point() + 
+  theme_bw() + geom_smooth(method = lm) + 
+  stat_cor(label.x.npc = "middle", label.y.npc = "top") +
+  xlab("FC Treatment 2 (log2)") + ylab("FC RN2 (log2)") + 
+  ggtitle("comparison treatment 2 vs RN2")
+
+# save in the figures
+saveFigures(fileName = "comp_Treat2VsRN2_sign", ggplot = scatterplot, dirPlot = out_scatter)
+
+
+
+## do the scatterplot based on pathways -------------------------------------------------
+
+# function to create scatterplot based on custom pathways
+saveScatterPathway <- function(output, dt_DEA_comp, pathway, name){
+  
+  # select significatif DEGs
+  dt_DEA_comp_path <- dt_DEA_comp %>% dplyr::filter(GENEID %in% pathway)
+  
+  # add column for DEG
+  dt_DEA_comp_path$colorSignTreat2 = ifelse(dt_DEA_comp_path$sign_RN2, "DEG in RN2", "undysregulated")
+  dt_DEA_comp_path$colorSignTreat2 = ifelse(dt_DEA_comp_path$sign_treat2, "DEG in MOLM13", "undysregulated")
+  dt_DEA_comp_path$colorSignTreat2 = ifelse(dt_DEA_comp_path$sign_treat2 & dt_DEA_comp_path$sign_RN2, "DEG in all", "undysregulated")
+  dt_DEA_comp_path$colorSignTreat1 = ifelse(dt_DEA_comp_path$sign_RN2, "DEG in RN2", "undysregulated")
+  dt_DEA_comp_path$colorSignTreat1 = ifelse(dt_DEA_comp_path$sign_treat1, "DEG in MOLM13", "undysregulated")
+  dt_DEA_comp_path$colorSignTreat1 = ifelse(dt_DEA_comp_path$sign_treat1 & dt_DEA_comp_path$sign_RN2, "DEG in all", "undysregulated")
+  
+  
+  # create the scatterplot
+  scatterplot <- ggplot(dt_DEA_comp_path, aes(x = logFC_treat2, y = logFC_RN2, colour = colorSignTreat2)) + geom_point() + 
+    theme_bw() + geom_smooth(method = lm) + 
+    scale_colour_manual(values = c("undysregulated" = "black", "DEG in RN2" = "red", "DEG in MOLM13" = "darkgreen", "DEG in all" = "blue")) + 
+    stat_cor(label.x.npc = "middle", label.y.npc = "top") +
+    xlab("FC Treatment 2 (log2)") + ylab("FC RN2 (log2)") +
+    xlim(-max(abs(dt_DEA_comp_path$logFC_treat2)), max(abs(dt_DEA_comp_path$logFC_treat2))) +
+    ylim(-max(abs(dt_DEA_comp_path$logFC_RN2)), max(abs(dt_DEA_comp_path$logFC_RN2))) +
+    ggtitle(paste0("comparison ", name,"'s pathway "))
+  
+  # save in the figures
+  saveFigures(fileName = paste0("comp_", name, "_Treat2VsRN2"), ggplot = scatterplot, dirPlot = output)
+  
+  
+  # create the scatterplot
+  scatterplot <- ggplot(dt_DEA_comp_path, aes(x = logFC_treat1, y = logFC_RN2, colour = colorSignTreat1)) + geom_point() + 
+    theme_bw() + geom_smooth(method = lm) + 
+    scale_colour_manual(values = c("undysregulated" = "black", "DEG in RN2" = "red", "DEG in MOLM13" = "darkgreen", "DEG in all" = "blue")) + 
+    stat_cor(label.x.npc = "middle", label.y.npc = "top") +
+    xlab("FC Treatment 1 (log2)") + ylab("FC RN2 (log2)")  +
+    xlim(-max(abs(dt_DEA_comp_path$logFC_treat1)), max(abs(dt_DEA_comp_path$logFC_treat1))) +
+    ylim(-max(abs(dt_DEA_comp_path$logFC_RN2)), max(abs(dt_DEA_comp_path$logFC_RN2))) + 
+    ggtitle(paste0("comparison ", name,"'s pathway "))
+  
+  # save in the figures
+  saveFigures(fileName = paste0("comp_", name, "_Treat1VsRN2"), ggplot = scatterplot, dirPlot = output)
+  
+  
+}
+
+
+# create the output directory based on the pathway analysis
+out_scatter_path <- create_dir(path = file.path(out_scatter, "Pathway"))
+
+# save for the Ferraro's pathway
+saveScatterPathway(output = out_scatter_path, dt_DEA_comp = dt_DEA_comp, pathway = Ferraro_MYC_target_human_ensID, name = "Ferraro")
+
+# save for the Hallmark MYC's pathway
+saveScatterPathway(output = out_scatter_path, dt_DEA_comp = dt_DEA_comp, pathway = H_MYC_v1_EnsID, name = "Hallmark_MYC_1")
+
+# save for the Hallmark MYC's pathway
+saveScatterPathway(output = out_scatter_path, dt_DEA_comp = dt_DEA_comp, pathway = H_MYC_v2_EnsID, name = "Hallmark_MYC_2")
+
+
