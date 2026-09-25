@@ -659,3 +659,110 @@ for(name in names(fits)){
 }   
 
 
+
+
+## prepare the custom GSEA -------------------------------------------------
+
+### prepare the custom GSEA from first list of paper -------------------------------------------------
+
+# load the mouse ChIPseq
+mm_Chip <- read_excel(path = "External_Data/Slany_paper/Hoxa9/ba025866-suppl2.xlsx")
+gc()
+
+## correct delay in the column by taking all ENSMUG id
+# select columns with ENSEMBL Id
+id_ens <- apply(mm_Chip, 2, function(x)length(grep(pattern = "ENSMUSG", x = x)) > 0)
+
+# concatenate the gene
+genes_mm_Chip <- as.vector(unlist(mm_Chip[, id_ens]))
+# keep only the ensembl ID
+genes_mm_Chip = unique(genes_mm_Chip[grep(pattern = "ENSMUSG", genes_mm_Chip)])
+
+# load the human ChIPseq
+#mm_Chip <- read.xlsx2(file = "External_Data/Slany_paper/ba025866-suppl2.xlsx", 
+#                     sheetIndex = 1, header = T)
+hs_Chip <- read_excel(path = "External_Data/Slany_paper/Hoxa9/ba025866-suppl3.xlsx")
+gc()
+
+## correct delay in the column by taking all ENSMUG id
+# select columns with ENSEMBL Id
+id_ens <- apply(hs_Chip, 2, function(x)length(grep(pattern = "ENSG", x = x)) > 0)
+
+# concatenate the gene
+genes_hs_Chip <- as.vector(unlist(hs_Chip[, id_ens]))
+# keep only the ensembl ID
+genes_hs_Chip = unique(genes_hs_Chip[grep(pattern = "ENSG", genes_hs_Chip)])
+# find orthologous genes
+ortho <-  readRDS("Rds/ortho.rds")
+
+# select known orthologous genes
+ortho_genes <-  ortho[ortho$ensembl_gene_id %in% genes_hs_Chip, ]
+
+# select human genes close to the promoter
+genes_hs_Chip_prom <- unique(hs_Chip$`Nearest Ensembl`[grep(pattern = "promoter", hs_Chip$Annotation)])
+ortho_genes_prom <-  ortho[ortho$ensembl_gene_id %in% genes_hs_Chip_prom, ]
+
+# load the RNAseq results
+hoxa9_activated <- read_excel(path = "External_Data/Slany_paper/Hoxa9/ba025866-suppl4.xlsx", 
+                              sheet = "Hoxa9_activated")
+hoxa9_activated_ensID <- unique(ortho$ensembl_gene_id[toupper(ortho$mmusculus_homolog_associated_gene_name) %in% toupper(hoxa9_activated$gene_short_name)])
+hoxa9_repressed <- read_excel(path = "External_Data/Slany_paper/Hoxa9/ba025866-suppl4.xlsx", 
+                              sheet = "Hoxa9_repressed")
+hoxa9_repressed_ensID <- unique(ortho$ensembl_gene_id[toupper(ortho$mmusculus_homolog_associated_gene_name) %in% toupper(hoxa9_repressed$gene_short_name)])
+
+
+
+# load the RNAseq results for Meis1 from Slany's paper
+Meis1_induced <- read_excel(path = "External_Data/Slany_paper/Meis1/Slany-Meis-HoxA9-Haematologica-2022-10643-Supplementary Files-79455-1-10-20221027.xlsx", 
+                            sheet = "Meis_induced")
+Meis1_induced_ensID <- unique(ortho$ensembl_gene_id[toupper(ortho$mmusculus_homolog_associated_gene_name) %in% toupper(unique(Meis1_induced$...5))])
+Meis1_repressed <- read_excel(path = "External_Data/Slany_paper/Meis1/Slany-Meis-HoxA9-Haematologica-2022-10643-Supplementary Files-79455-1-10-20221027.xlsx", 
+                              sheet = "Meis_repressed")
+Meis1_repressed_ensID <- unique(ortho$ensembl_gene_id[toupper(ortho$mmusculus_homolog_associated_gene_name) %in% toupper(unique(Meis1_repressed$...5))])
+
+
+# create the custom pathway for the common up genes for Meis1 and Hoxa9
+Meis1_Hoxa9_up_comp <- read_excel(path = "External_Data/Slany_paper/Meis1/Slany-Meis-HoxA9-Haematologica-2022-10643-Supplementary Files-79455-1-10-20221027.xlsx", 
+                                  sheet = "Meis_HoxA9_up_comparison")
+Meis1_Hoxa9_up_comp = intersect(Meis1_Hoxa9_up_comp$Meis_genes_activated, Meis1_Hoxa9_up_comp$HoxA9_genes_activated)
+Meis1_Hoxa9_up_comp_ensID <- unique(ortho$ensembl_gene_id[toupper(ortho$mmusculus_homolog_associated_gene_name) %in% toupper(Meis1_Hoxa9_up_comp)])
+
+Meis1_Hoxa9_down_comp <- read_excel(path = "External_Data/Slany_paper/Meis1/Slany-Meis-HoxA9-Haematologica-2022-10643-Supplementary Files-79455-1-10-20221027.xlsx", 
+                                    sheet = "Meis_HoxA9_down_comparison")
+Meis1_Hoxa9_down_comp = intersect(Meis1_Hoxa9_down_comp$Meis_genes_repressed, Meis1_Hoxa9_down_comp$HoxA9_genes_repressed)
+Meis1_Hoxa9_down_comp_ensID <- unique(ortho$ensembl_gene_id[toupper(ortho$mmusculus_homolog_associated_gene_name) %in% toupper(Meis1_Hoxa9_down_comp)])
+
+
+# load the hallmark myc target list
+H_MYC_v1_EnsID <- human_prot$ensembl_gene_id[human_prot$entrezgene_id %in% Hs.H$HALLMARK_MYC_TARGETS_V1]
+H_MYC_v2_EnsID <- human_prot$ensembl_gene_id[human_prot$entrezgene_id %in% Hs.H$HALLMARK_MYC_TARGETS_V2]
+
+
+# add the list of target gene from Ferraro's poster
+Ferraro_MYC_target <- read_xlsx(path = "External_Data/Ferraro_poster_2026/SF-9-Mouse_Human_MYC_AML_signature.xlsx", sheet = 1, col_names = T)
+Ferraro_MYC_target_human <- Ferraro_MYC_target$Human
+Ferraro_MYC_target_human = sapply(Ferraro_MYC_target_human, function(x) strsplit(x, split = " (", fixed = T)[[1]][1])
+Ferraro_MYC_target_human = na.omit(Ferraro_MYC_target_human)
+Ferraro_MYC_target_human = as.vector(Ferraro_MYC_target_human)
+
+# convert to ensID genes
+Ferraro_MYC_target_human_ensID <- unique(human_prot$ensembl_gene_id[toupper(human_prot$external_gene_name) %in% toupper(unique(Ferraro_MYC_target_human))])
+
+
+
+# create the custom pathways
+custom_pathways <- list("Slany Hoxa9 activated" = hoxa9_activated_ensID,
+                        "Slany Hoxa9 repressed" = hoxa9_repressed_ensID,
+                        "Slany ChIPseq mouse promoter" = unique(mm_Chip$`Nearest Ensembl`[grep(pattern = "promoter", mm_Chip$Annotation)]),
+                        "Slany ChIPseq human promoter" = unique(ortho_genes_prom$mmusculus_homolog_ensembl_gene),
+                        "Slany Meis1 induced" = Meis1_induced_ensID,
+                        "Slany Meis1 repressed" = Meis1_repressed_ensID,
+                        "Slany Meis1 Hoxa9 up comp" = Meis1_Hoxa9_up_comp_ensID,
+                        "Slany Meis1 Hoxa9 down comp" = Meis1_Hoxa9_down_comp_ensID,
+                        "Hallmark Myc target v1" = H_MYC_v1_EnsID,
+                        "Hallmark Myc target v2" = H_MYC_v2_EnsID,
+                        "Ferraro MYC" = Ferraro_MYC_target_human_ensID
+)
+
+
+
