@@ -308,7 +308,10 @@ getVolcanoplot_paper <-  function(dgeobject, FC = 0, FDR= 0.05, genes = NULL,  a
   if(addGenes){
     volcano <- volcano +
       geom_text_repel(data=subset(dge_DEG[dge_DEG$SYMBOL %in% genes,]), 
-                      color="black", aes(label=SYMBOL), size = 8) #, min.segment.length = Inf)
+                      color="black", aes(label=SYMBOL), size = 8) + #, min.segment.length = Inf)
+      geom_point(data = subset(dge_DEG[dge_DEG$SYMBOL %in% genes,]), 
+                 aes(x = logFC, y = -log10(FDR)), shape = 21, fill = NA, 
+                 colour = "black", size = 3, stroke = 0.8, inherit.aes = F)
   } 
   
   
@@ -557,6 +560,42 @@ dev.off()
 # Save for shiny-app
 saveRDS(fits, file=file.path(out_dir_rds, "edgeR_fits_results_DEA_2.rds"))
 
+
+## export DEA results in excel file ----------------------------
+
+# initialize the lists
+list_dt_result <- NULL
+names_fit <- NULL
+
+# do the fit for each comparison
+for(name in names(fits)){
+  
+  # add the name
+  names_fit = c(names_fit, name)
+  
+  # save the list of data.frame
+  list_dt_result = c(list_dt_result, list(as.data.frame(topTags(fits[[name]], n=nrow(fits[[name]])))))
+  
+}
+
+# add the names
+names(list_dt_result) = names_fit
+
+# save in excel files
+write_xlsx(list_dt_result, path = file.path(out_dir_rds, "list_dt_result.xlsx"))
+
+# save the treatment 2 dt
+dt_treatment2 <- list_dt_result$Treatment2vsControl
+
+# select the DEGs
+list_DEG_treatment <- list("All" = dt_treatment2,
+                           "Down" = as.data.frame(unique(dt_treatment2 %>% dplyr::filter(FDR <= 0.05) %>% dplyr::filter(logFC < 0) %>% dplyr::pull(SYMBOL))),
+                           "Down, FC < -0.5" = as.data.frame(unique(dt_treatment2 %>% dplyr::filter(FDR <= 0.05) %>% dplyr::filter(logFC < -0.5) %>% dplyr::pull(SYMBOL))),
+                           "Up" = as.data.frame(unique(dt_treatment2 %>% dplyr::filter(FDR <= 0.05) %>% dplyr::filter(logFC > 0) %>% dplyr::pull(SYMBOL))),
+                           "Up, FC > 0.5" = as.data.frame(unique(dt_treatment2 %>% dplyr::filter(FDR <= 0.05) %>% dplyr::filter(logFC > 0.5) %>% dplyr::pull(SYMBOL))))
+
+# save in excel file
+write_xlsx(list_DEG_treatment, path = file.path(out_dir_rds, "list_DEG_treatment.xlsx"))
 
 # perform the pathway analysis -------------------------------------------------
 
@@ -812,13 +851,20 @@ saveFigures(fileName = "volcanoplot_final_paper_Pds5aTreat1vsRenilla_FDR0.05_FC0
 
 
 # do the volcanoplot
-volc <- getVolcanoplot_paper(fits$Treatment2vsControl, genes = c("HOXA9", "MEIS1", "PDS5A", "PBX3", "PDS5B", "MYC", "MOLM13_KMT2A_MLLT3_1", "MOLM13_KMT2A_MLLT3_2"), title = "PDS5A_treat1 vs Renilla", FC = 0.5)
+volc <- getVolcanoplot_paper(fits$Treatment2vsControl, genes = c("HOXA9", "MEIS1", "PDS5A", "PBX3", "PDS5B", "MYC", "MOLM13_KMT2A_MLLT3_1", "MOLM13_KMT2A_MLLT3_2"), title = "PDS5A_treat2 vs Renilla", FC = 0.5)
 volc <- volc + theme_classic() + theme(plot.title = element_text(hjust = 0.5, size = 30),
                                        axis.title = element_text(size = 22),
                                        axis.text = element_text(size = 20))
 saveFigures(fileName = "volcanoplot_final_paper_Pds5aTreat2vsRenilla_FDR0.05_FC0.5", ggplot = volc, dirPlot = out_volc)
 
 
+# do the volcanoplot for the paper 
+gene_list_paper <- c("HOXA9", "MEIS1", "FLT3", "PDS5A", "ITGAM", "MYC", "PDS5B", "PBX3")
+volc <- getVolcanoplot_paper(fits$Treatment2vsControl, genes = gene_list_paper, title = "PDS5A_treat2 vs Renilla", FC = 0.5)
+volc <- volc + theme_classic() + theme(plot.title = element_text(hjust = 0.5, size = 30),
+                                       axis.title = element_text(size = 22),
+                                       axis.text = element_text(size = 20))
+saveFigures(fileName = "volcanoplot_final_paper_Pds5aTreat2vsRenilla_FDR0.05_FC0.5_v2", ggplot = volc, dirPlot = out_volc)
 
 
 # DEG comparisons -------------------------------------------------
