@@ -290,7 +290,7 @@ getVolcanoplot_paper <-  function(dgeobject, FC = 0, FDR= 0.05, genes = NULL,  a
   val_yaxis <- max(-log10(dge_DEG$FDR))
   
   volcano <- ggplot(dge_DEG, aes(x=logFC, y=-log10(FDR), color=color)) + 
-    theme_bw() + geom_point(alpha=0.3, color=dge_DEG$color, size = 3) +
+    theme_bw() + geom_point(alpha=0.3, color=dge_DEG$color, size = 5) +
     geom_hline(yintercept = -log10(FDR)) + 
     #geom_text(x = min(dge_DEG$logFC), y = val_yaxis, label= paste0("# down = ", list_count_DEG$Down), color = "darkblue", hjust = 0, size = 8, family = "sans") +
     #geom_text(x = max(dge_DEG$logFC), y = val_yaxis, label= paste0("# up = ", list_count_DEG$Up), color = "red", hjust = 1, size = 8, family = "sans") +
@@ -347,6 +347,37 @@ getVolcanoplot_paper <-  function(dgeobject, FC = 0, FDR= 0.05, genes = NULL,  a
   
   # return the plot
   return(volcano)
+}
+
+# function to create the waterfall plot
+getWaterfallPlot <- function(tmp.res, genes, ggtitle){
+  
+  # order it based on logFC
+  tmp.res <- dplyr::arrange(tmp.res, desc(abs(logFC)))
+  
+  # add rank
+  tmp.res$rank = 1:nrow(tmp.res)
+  
+  # add gene names
+  tmp.res$text = rownames(tmp.res)
+  
+  # picked genes of interest
+  tmp.res$picked= tmp.res$text %in% genes
+  
+  # set the colors
+  tmp.res$color <- ifelse(tmp.res$picked, "red3", "black")
+  table(tmp.res$picked)
+  waterfall <- ggplot(as.data.frame(tmp.res),aes(x=rank,y=abs(logFC),label = text, color = color))+
+    geom_point(size=3) + scale_color_identity() +
+    theme_classic() + ylab("logFC") +
+    geom_text_repel(data=tmp.res[tmp.res$picked,], # & tmp.res$rank <=20
+                    max.overlaps = 50,
+                    segment.color = 'grey50')+
+    ggtitle(ggtitle)
+  
+  # return the waterfall plot
+  return(waterfall)
+  
 }
 
 
@@ -835,8 +866,6 @@ for(name in names(fits)){
   
 }
 
-
-
 # do the volcanoplots -------------------------------------------------
 
 # create the output directory for the volcanoplots
@@ -865,6 +894,7 @@ volc <- volc + theme_classic() + theme(plot.title = element_text(hjust = 0.5, si
                                        axis.title = element_text(size = 22),
                                        axis.text = element_text(size = 20))
 saveFigures(fileName = "volcanoplot_final_paper_Pds5aTreat2vsRenilla_FDR0.05_FC0.5_v2", ggplot = volc, dirPlot = out_volc)
+
 
 
 # DEG comparisons -------------------------------------------------
@@ -1204,4 +1234,34 @@ EnrichmentTerm_Analysis(common = Ferraro_DEG_RN2_treat2,
                         universe = dt_DEA_comp$GENEID)
 EnrichmentTerm_Analysis(common = Ferraro_DEG_RN2_treat2, 
                         outputDir = "Output/DEA/Scatterplots/Pathway/ORA/Ferraro_RN2_treat2")
+
+
+
+
+
+
+
+# do the waterfall plot for the paper -------------------------------------------------
+
+# create the output directory for the waterfall directory
+out_waterfall_dir <- create_dir(path = file.path(out_dir_plot, "Waterfall"))
+
+# create the dataframe for the waterfall plot
+dt_water <- dt_DEA_comp_tmp2 %>% dplyr::filter((GENEID %in% Ferraro_MYC_target_human_ensID) & FDR <= 0.05) %>% 
+  dplyr::arrange(logFC) %>% dplyr::slice_head(n = 60)
+
+# change the rownames
+rownames(dt_water) = dt_water$SYMBOL
+
+# get the top 10 genes list 
+genes <- dt_water %>% dplyr::slice_head(n = 10) %>% dplyr::pull(SYMBOL)
+
+# get the waterfall plot for down Hoxa9
+waterfall <- getWaterfallPlot(tmp.res = dt_water,
+                              genes = unique(genes),
+                              ggtitle = "top 60 down-DEGs (Ferraro's list)")
+# save the waterfall plot in files
+saveFigures(fileName = "waterfall_down_Ferraro", ggplot = waterfall, dirPlot = out_waterfall_dir, A4 = F)
+
+
 
