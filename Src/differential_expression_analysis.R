@@ -23,6 +23,7 @@ library(pathview)
 library(MetaboSignal)
 library(ggpubr)
 library(ggVennDiagram)
+library(clusterProfiler)
 
 ## load the functions -----------------------------------------
 source("Src/DE_functions.R")
@@ -139,10 +140,14 @@ getGSEAResult <- function(fgseaRes){
 getGSEA_custom <- function(custom_pathways, geneList_GSEA, Dir_custom, name){
   
   # perform the GSEA analysis
-  fgseaRes <- fgsea(pathways = custom_pathways, stats = geneList_GSEA,  nPermSimple = 5000)
+  #fgseaRes <- fgsea(pathways = custom_pathways, stats = geneList_GSEA,  nPermSimple = 5000)
+  
+  #test <- stack(custom_pathways)[, c(2, 1)]
   
   # get the corresponding gseaResult object
-  gseaResult_custom <- getGSEAResult(fgseaRes = fgseaRes)
+  #gseaResult_custom <- getGSEAResult(fgseaRes = fgseaRes)
+  gseaResult_custom <- clusterProfiler::GSEA(geneList = geneList_GSEA, TERM2GENE = stack(custom_pathways)[, c(2, 1)],
+                            method = "multilevel", eps = 0)
   
   # create the custom GSEA output dir
   plotDir_GSEA <- create_dir(path = file.path(Dir_custom, name))
@@ -174,11 +179,13 @@ getGSEA_custom <- function(custom_pathways, geneList_GSEA, Dir_custom, name){
   }
   
   # save the fGSEA results in excel file
-  write_xlsx(fgseaRes, path = file.path(plotDir_GSEA, paste0("GSEA_custom_result_", name, ".xlsx")))
+  write_xlsx(gseaResult_custom@result, path = file.path(plotDir_GSEA, paste0("GSEA_custom_result_", name, ".xlsx")))
   
   # return the fGSEA result 
-  return(fgseaRes)
+  return(gseaResult_custom)
 }
+
+
 
 # create GSEAplot2 for the Federica's paper
 saveGseaPlot2_paper <- function(gseaResult_custom, geneSetID, Dir_custom){
@@ -852,16 +859,20 @@ for(name in names(fits)){
   names(geneList_GSEA) = rownames(table_GSEA)
   
   # perform the custom GSEA
-  fgsea_result <- getGSEA_custom(custom_pathways = custom_pathways, geneList_GSEA = geneList_GSEA,
+  gseaResult_custom <- getGSEA_custom(custom_pathways = custom_pathways, geneList_GSEA = geneList_GSEA,
                                  Dir_custom = Dir_custom, name = name)
   
   # save the fgsearesult in rds file
-  saveRDS(fgsea_result, file = file.path(Dir_custom, "fgsea_result.rds"))
+  saveRDS(gseaResult_custom, file = file.path(Dir_custom, "gseaResult_custom.rds"))
   
   # create customized plot for the Federica's paper
-  gseaResult_custom <- getGSEAResult(fgseaRes = fgsea_result)
+  #gseaResult_custom <- clusterProfiler::GSEA(geneList = geneList_GSEA, TERM2GENE = stack(custom_pathways)[, c(2, 1)],
+    #                                         method = "multilevel", eps = 0)
+  
+  #gseaResult_custom <- getGSEAResult(fgseaRes = fgsea_result)
   list_path <- c("Slany Meis1 induced", "Slany Hoxa9 repressed", 
-                 "Slany Meis1 repressed", "Slany Hoxa9 activated", "Ferraro MYC")
+                 "Slany Meis1 repressed", "Slany Hoxa9 activated", "Ferraro MYC", 
+                 "Hallmark Myc target v1", "Hallmark Myc target v2")
   sapply(list_path, function(x)saveGseaPlot2_paper(gseaResult_custom, geneSetID = x, Dir_custom = Dir_custom))
   
 }
