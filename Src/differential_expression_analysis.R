@@ -404,6 +404,8 @@ out_dir_rds <- create_dir("Output/DEA/Rds")
 # load the dgeList object
 dge <- readRDS(file = "../Snakemake/Any/ensdb112_dgel.rds")
 
+
+
 # get human gene information
 human_prot <- readRDS(file = "Rds/human_prot.rds") # issue
 
@@ -484,6 +486,30 @@ savePCA(dge2, plotDir = out_dir_plot, theme_bw = T, extensionName = "_paper")
 
 # perform the PCA based on density cutoff
 savePCA(dge2[rowSums(log2cpm > 1) >= 2,], plotDir = out_dir_plot, extensionName = "_log2cpm")
+
+
+## do the PCA only with treatment2 -----------------------------------------
+
+# create the dgelist without the treatment1
+dge2_woTreatment1 <- dge2[, !grepl(pattern = "Treatment1", colnames(dge2))]
+
+# create the output directory
+out_dir_plot_woTreatment1 <- create_dir(file.path(out_dir_plot, "WoTreatment1"))
+
+# calculate the logCpm
+log2cpm_woTreat1 <- cpm(dge2_woTreatment1, log = T, prior.count = 8)
+png(file.path(out_dir_plot_woTreatment1, "densities.png"))
+plotDensities(log2cpm, legend = "topright")
+abline(v=2)
+dev.off()
+
+# perform the PCA
+savePCA(dge2_woTreatment1, plotDir = out_dir_plot_woTreatment1)
+savePCA(dge2_woTreatment1, plotDir = out_dir_plot_woTreatment1, theme_bw = T, extensionName = "_paper")
+
+# perform the PCA based on density cutoff
+savePCA(log2cpm_woTreat1[rowSums(log2cpm_woTreat1 > 1) >= 2,], plotDir = out_dir_plot_woTreatment1, extensionName = "_log2cpm")
+
 
 
 # Perform the differential expression analysis ----------------------------
@@ -1249,9 +1275,6 @@ EnrichmentTerm_Analysis(common = Ferraro_DEG_RN2_treat2,
 
 
 
-
-
-
 # do the waterfall plot for the paper -------------------------------------------------
 
 # create the output directory for the waterfall directory
@@ -1276,3 +1299,120 @@ saveFigures(fileName = "waterfall_down_Ferraro", ggplot = waterfall, dirPlot = o
 
 
 
+# do the GSEA plot for the paper -------------------------------------------------
+
+
+## perform the GSEA -------------------------------------------------
+
+# perform the GSEA analysis
+outDir_GSEA <- create_dir(file.path(out_dir, "GSEA2_paper"))
+
+# create the list of dbs
+list_dbs <- paste0("Hs.", c("H", paste0("c", 2:7)))
+
+# get the name
+name <- names(fits)[2]
+
+# print the message
+print(paste0(date(), ": start GSEA for ", name))
+
+# create the tmp directory
+tmp_dir <- create_dir(file.path(outDir_GSEA, name))
+
+# select the dge_samples_list
+dge_samples_name <- fits[[name]]
+
+# add entrezID information to genes
+genes_table <- merge(x = dge_samples_name$genes, y = human_prot[, 1:2], by.x = "GENEID", by.y = "ensembl_gene_id",sort = F)
+genes_table = unique(genes_table)
+
+# remove the duplicates
+genes_table = genes_table[!duplicated(genes_table$GENEID), ]
+genes_table = genes_table[!duplicated(genes_table$ENTREZID), ]
+
+# select fits with known genes
+dge_samples_name_sel = dge_samples_name[rownames(dge_samples_name) %in% genes_table$GENEID, ]
+
+# replace genes information
+dge_samples_name_sel$genes <- merge(x = dge_samples_name_sel$genes, y = genes_table[, c(1,4)], by = "GENEID" ,sort = F)
+
+# find the FC
+FC <- getGeneListforGSEA(fit = dge_samples_name_sel) 
+
+
+# calculate the total size for all geneSets
+list_total_genes <- NULL
+for(name in list_dbs){
+  
+  # count the total number of genes
+  dt_total <- data.frame("pathways" = names(get(name)), 
+                         "total" = unlist(lapply(get(name), length)))
+  
+  # write the name
+  list_total_genes <- c(list_total_genes, list(dt_total))
+  
+}
+names(list_total_genes) = list_dbs
+
+# analyze in a loop
+list_fGSEA_results <- NULL
+
+  # write the message
+  print(paste0(date(), "; GSEA for ", db, " in progress..."))
+  
+  # run the fGSEA
+  fGSEA_Res <- fgsea(get(db), FC)
+  print("GSEA")
+  # select the significant GSEA
+  fGSEA_Res <- as_tibble(fGSEA_Res)
+  fGSEA_Res = dplyr::arrange(fGSEA_Res, pval) %>% filter(padj <= 0.05)
+  
+  # merge with the list
+  tmp_total <- list_total_genes[[db]]
+  fGSEA_Res <- merge(x = fGSEA_Res, 
+                     y = tmp_total, 
+                     by.x = "pathway", 
+                     by.y = "pathways")
+  
+  # get the dotplot
+  dotplot <- dotplot_GSEAMsig(dt = fGSEA_Res)
+  
+  
+  # conveert to tibble object
+  dt <- as_tibble(dt)
+  
+  # calculate the Generatio
+  dt$GeneRatio <- dt$size / dt$total
+  
+  # reordder the data
+  if(nrow(dt) < 11){
+    dt <- arrange(dt, padj) %>% arrange(desc(GeneRatio))
+  } else {
+    dt <- arrange(dt, padj) %>% dplyr::slice(1:10) %>% dplyr::arrange(desc(GeneRatio))
+  }
+  
+  # reorder the pathways
+  idx <- order(dt$GeneRatio, decreasing = T)
+  dt$pathway <- factor(dt$pathway, levels = rev(unique(dt$pathway[idx])))
+  
+  # create the figure
+  dotplot <- ggplot(dt, aes(x = GeneRatio, y = pathway, color = padj, size = size)) + 
+    geom_point() +
+    scale_colour_viridis_c(direction = -1)+ 
+    #scale_color_continuous(low="red", high="blue",
+     #                      guide=guide_colorbar(reverse=TRUE)) +
+    ylab(NULL) +
+    scale_size(range=c(3, 8)) +
+    guides(size  = guide_legend(order = 1),
+           color = guide_colorbar(order = 2)) +
+    theme_bw()
+  
+  
+  # replace db
+  db <- gsub(pattern = ".", replacement = "-", x = db, fixed = T)
+  
+  # save the corresponding gseaplot
+  saveFigures(fileName = paste0("GSEA_MSIG-", db, "_dotplot"), 
+              ggplot = dotplot, 
+              dirPlot = outDir_GSEA)
+  

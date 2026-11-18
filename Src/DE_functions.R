@@ -1866,7 +1866,7 @@ dotplot_GSEAMsig <- function(dt){
   if(nrow(dt) < 21){
     dt <- arrange(dt, padj) %>% arrange(desc(GeneRatio))
   } else {
-    dt <- arrange(dt, padj) %>% slice(1:20) %>% arrange(desc(GeneRatio))
+    dt <- arrange(dt, padj) %>% dplyr::slice(1:20) %>% dplyr::arrange(desc(GeneRatio))
   }
   
   # reorder the pathways
