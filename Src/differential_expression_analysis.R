@@ -404,6 +404,8 @@ out_dir_rds <- create_dir("Output/DEA/Rds")
 # load the dgeList object
 dge <- readRDS(file = "../Snakemake/Any/ensdb112_dgel.rds")
 
+# export the count table
+write.table(dge$counts, file = "Rds/counts_RNAseq_MOLM13_sgPDS5A_hg38.txt", sep = "\t", quote = F, col.names = T, row.names = T)
 
 
 # get human gene information
