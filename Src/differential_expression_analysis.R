@@ -868,6 +868,25 @@ custom_pathways <- list("Slany Hoxa9 activated" = hoxa9_activated_ensID,
 )
 
 
+# check the MEIS1/HOXA9 target gene lists
+dt_treatment2$Meis1_induced = dt_treatment2$GENEID %in% Meis1_induced_ensID
+dt_treatment2$Meis1_repressed = dt_treatment2$GENEID %in% Meis1_repressed_ensID
+dt_treatment2$Hoxa9_activated = dt_treatment2$GENEID %in% hoxa9_activated_ensID
+dt_treatment2$Hoxa9_repressed = dt_treatment2$GENEID %in% hoxa9_repressed_ensID
+
+
+# select the DEGs
+list_DEG_treatment <- list("All" = dt_treatment2,
+                           "Down" = as.data.frame(unique(dt_treatment2 %>% dplyr::filter(FDR <= 0.05) %>% dplyr::filter(logFC < 0) %>% dplyr::pull(SYMBOL))),
+                           "Down, FC < -0.5" = as.data.frame(unique(dt_treatment2 %>% dplyr::filter(FDR <= 0.05) %>% dplyr::filter(logFC < -0.5) %>% dplyr::pull(SYMBOL))),
+                           "Up" = as.data.frame(unique(dt_treatment2 %>% dplyr::filter(FDR <= 0.05) %>% dplyr::filter(logFC > 0) %>% dplyr::pull(SYMBOL))),
+                           "Up, FC > 0.5" = as.data.frame(unique(dt_treatment2 %>% dplyr::filter(FDR <= 0.05) %>% dplyr::filter(logFC > 0.5) %>% dplyr::pull(SYMBOL))))
+
+# save in excel file
+write_xlsx(list_DEG_treatment, path = file.path(out_dir_rds, "list_DEG_treatment.xlsx"))
+
+
+
 
 ### perform the custom GSEA -------------------------------------------------
 
